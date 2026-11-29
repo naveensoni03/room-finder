@@ -1,0 +1,16 @@
+﻿node_modules/
+.expo/
+dist/
+web-build/
+__pycache__/
+*.pyc
+venv/
+.venv/
+db.sqlite3
+.env
+.vscode/
+.claude/
+chrome-preview/
+chrome-preview-2/
+/live-test*.png
+/preview*.png
