@@ -19,8 +19,10 @@ class Amenity(models.Model):
 
 # 3. Main Property Model
 class Property(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_properties')
     title = models.CharField(max_length=200)
     price = models.DecimalField(max_digits=10, decimal_places=2) # e.g., 5000.00
+    deposit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     location = models.CharField(max_length=255)
     rating = models.DecimalField(max_digits=3, decimal_places=1, default=0.0)
     reviews_count = models.IntegerField(default=0)
@@ -28,13 +30,33 @@ class Property(models.Model):
     category = models.ForeignKey(Category, on_delete=models.CASCADE, related_name='properties')
     amenities = models.ManyToManyField(Amenity)
     
-    image_url = models.URLField(max_length=500)
+    image_url = models.URLField(max_length=500, blank=True)
     description = models.TextField()
+    rules = models.TextField(blank=True)
     is_available = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
         return f"{self.title} - {self.location}"
+
+
+class PropertyPhoto(models.Model):
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='photos')
+    image_url = models.URLField(max_length=500)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'id']
+
+
+class OwnerProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='owner_profile')
+    phone = models.CharField(max_length=15, unique=True)
+    display_name = models.CharField(max_length=100)
+    is_phone_verified = models.BooleanField(default=False)
+
+    def __str__(self):
+        return self.display_name
 
 # 4. Student Favorites (Heart Button Logic)
 class SavedProperty(models.Model):

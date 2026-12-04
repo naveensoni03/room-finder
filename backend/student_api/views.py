@@ -1,28 +1,36 @@
 import razorpay
+import re
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import User
 from django.conf import settings
+from django.db import transaction
 from rest_framework import viewsets, status
-from rest_framework.decorators import api_view
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.authtoken.models import Token
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
+from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 from django.db.models import Q
 from decimal import Decimal, InvalidOperation
 from rest_framework.exceptions import ValidationError
-from .models import Category, Amenity, Property, SavedProperty
-from .serializers import CategorySerializer, AmenitySerializer, PropertySerializer, SavedPropertySerializer
+from .models import Category, Amenity, OwnerProfile, Property, SavedProperty
+from .serializers import CategorySerializer, AmenitySerializer, OwnerPropertySerializer, PropertySerializer, SavedPropertySerializer
 from .models import UserProfile
 from .serializers import UserProfileSerializer
 
 # --- TUMHARE EXISTING VIEWSETS ---
 
-class CategoryViewSet(viewsets.ModelViewSet):
+class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
 
-class AmenityViewSet(viewsets.ModelViewSet):
+class AmenityViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Amenity.objects.all()
     serializer_class = AmenitySerializer
 
-class PropertyViewSet(viewsets.ModelViewSet):
-    queryset = Property.objects.select_related('category').prefetch_related('amenities').all()
+class PropertyViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Property.objects.select_related('category').prefetch_related('amenities', 'photos').all()
     serializer_class = PropertySerializer
 
     def get_queryset(self):
@@ -59,6 +67,91 @@ class PropertyViewSet(viewsets.ModelViewSet):
 class SavedPropertyViewSet(viewsets.ModelViewSet):
     queryset = SavedProperty.objects.all()
     serializer_class = SavedPropertySerializer
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return SavedProperty.objects.filter(student=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(student=self.request.user)
+
+
+class OwnerAuthThrottle(AnonRateThrottle):
+    rate = '10/hour'
+
+
+class IsOwner(BasePermission):
+    def has_permission(self, request, view):
+        return bool(request.user.is_authenticated and OwnerProfile.objects.filter(user=request.user).exists())
+
+
+def normalized_phone(raw_phone):
+    digits = re.sub(r'\D', '', str(raw_phone or ''))
+    if len(digits) == 12 and digits.startswith('91'):
+        digits = digits[2:]
+    return digits if re.fullmatch(r'[6-9]\d{9}', digits) else None
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([OwnerAuthThrottle])
+def owner_register(request):
+    phone = normalized_phone(request.data.get('phone'))
+    name = str(request.data.get('name') or '').strip()
+    password = str(request.data.get('password') or '')
+    if not phone or not name or len(name) > 100 or len(password) < 8:
+        return Response({'error': 'Enter a name, valid Indian mobile number and password of at least 8 characters.'}, status=400)
+    if OwnerProfile.objects.filter(phone=phone).exists():
+        return Response({'error': 'This mobile number already has an owner account.'}, status=400)
+    with transaction.atomic():
+        user = User.objects.create_user(username=f'owner_{phone}', password=password, first_name=name)
+        OwnerProfile.objects.create(user=user, phone=phone, display_name=name)
+        token = Token.objects.create(user=user)
+    return Response({'token': token.key, 'name': name, 'phone': phone, 'phone_verified': False}, status=201)
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([OwnerAuthThrottle])
+def owner_login(request):
+    phone = normalized_phone(request.data.get('phone'))
+    password = str(request.data.get('password') or '')
+    user = authenticate(username=f'owner_{phone}', password=password) if phone else None
+    if not user or not OwnerProfile.objects.filter(user=user).exists():
+        return Response({'error': 'Mobile number or password is incorrect.'}, status=400)
+    token, _ = Token.objects.get_or_create(user=user)
+    profile = user.owner_profile
+    return Response({'token': token.key, 'name': profile.display_name, 'phone': profile.phone, 'phone_verified': profile.is_phone_verified})
+
+
+@api_view(['GET'])
+@authentication_classes([TokenAuthentication])
+@permission_classes([IsOwner])
+def owner_me(request):
+    profile = request.user.owner_profile
+    return Response({'name': profile.display_name, 'phone': profile.phone, 'phone_verified': profile.is_phone_verified})
+
+
+@api_view(['POST'])
+@authentication_classes([TokenAuthentication])
+@permission_classes([IsAuthenticated])
+def owner_logout(request):
+    Token.objects.filter(user=request.user).delete()
+    return Response({'success': True})
+
+
+class OwnerPropertyViewSet(viewsets.ModelViewSet):
+    serializer_class = OwnerPropertySerializer
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsOwner]
+    http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        return Property.objects.filter(owner=self.request.user).select_related('category').prefetch_related('amenities', 'photos').order_by('-created_at', '-id')
+
+    def perform_create(self, serializer):
+        serializer.save(owner=self.request.user)
 
 # --- NAYA: RAZORPAY PAYMENT ENGINE ---
 

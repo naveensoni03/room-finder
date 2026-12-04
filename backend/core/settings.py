@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
 
     'rest_framework',
+    'rest_framework.authtoken',
     'corsheaders',
     'student_api',
 ]
@@ -77,12 +78,20 @@ elif os.environ.get('RENDER'):
         }
     }
 else:
+    # A local reset can save the new password here without putting it in Git.
+    local_password_file = BASE_DIR / '.env'
+    local_db_password = None
+    if local_password_file.is_file():
+        for line in local_password_file.read_text(encoding='utf-8').splitlines():
+            if line.startswith('DB_PASSWORD='):
+                local_db_password = line.partition('=')[2]
+                break
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.mysql',
             'NAME': 'roomfinder_db',
             'USER': 'root',
-            'PASSWORD': os.environ.get('DB_PASSWORD', 'naveen12345'),
+            'PASSWORD': local_db_password or os.environ.get('DB_PASSWORD', 'naveen12345'),
             'HOST': 'localhost',
             'PORT': '3306',
         }
