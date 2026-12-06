@@ -190,17 +190,18 @@ export default function HomeScreen() {
         </View>
       </ImageBackground>
 
-      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryList}>
+      <ScrollView horizontal nestedScrollEnabled removeClippedSubviews={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryList}>
         <Pressable style={styles.categoryItem} onPress={() => setCategory(null)}>
-          <View style={[styles.categoryImage, category === null && styles.selectedCategory]}><Ionicons name="apps" size={31} color="#A35131" /></View>
+          <View style={styles.categoryImage}><Ionicons name="apps" size={31} color="#A35131" />{category === null && <View pointerEvents="none" style={styles.selectedCategory} />}</View>
           <Text style={styles.categoryText}>All</Text>
         </Pressable>
         {categories.map(type => {
           const photo = properties.find(room => room.category === type.id)?.image_url;
           return (
-            <Pressable key={type.id} style={styles.categoryItem} onPress={() => setCategory(type.id)}>
-              <View style={[styles.categoryImage, category === type.id && styles.selectedCategory]}>
+            <Pressable key={type.id} style={styles.categoryItem} onPress={() => setCategory(type.id)} accessibilityRole="button" accessibilityState={{ selected: category === type.id }}>
+              <View collapsable={false} style={styles.categoryImage}>
                 <RoomPhoto url={photo} style={styles.categoryPhoto} showSampleLabel={false} />
+                {category === type.id && <View pointerEvents="none" style={styles.selectedCategory} />}
               </View>
               <Text style={styles.categoryText} numberOfLines={1}>{type.name}</Text>
             </Pressable>
@@ -233,6 +234,7 @@ export default function HomeScreen() {
         key={columns}
         data={visibleRooms}
         numColumns={columns}
+        removeClippedSubviews={false}
         keyExtractor={room => String(room.id)}
         ListHeaderComponent={header}
         ListEmptyComponent={loading
@@ -274,7 +276,7 @@ const styles = StyleSheet.create({
   categoryList: { paddingHorizontal: 18, paddingVertical: 24, gap: 19 },
   categoryItem: { width: 78, alignItems: 'center', gap: 7 },
   categoryImage: { width: 72, height: 72, borderRadius: 36, overflow: 'hidden', backgroundColor: '#F9ECE4', alignItems: 'center', justifyContent: 'center' },
-  selectedCategory: { borderColor: '#D76D43', borderWidth: 3 },
+  selectedCategory: { ...StyleSheet.absoluteFill, borderRadius: 36, borderColor: '#D76D43', borderWidth: 3 },
   categoryPhoto: { width: 72, height: 72 },
   categoryText: { fontSize: 12, fontWeight: '800', color: '#17222C', textAlign: 'center' },
   filterList: { paddingHorizontal: 18, paddingVertical: 11, gap: 10 },
