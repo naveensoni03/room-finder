@@ -7,10 +7,10 @@ const developmentOrigin = Platform.OS === 'web' && typeof window !== 'undefined'
     : `http://${developmentHost || (Platform.OS === 'android' ? '10.0.2.2:8081' : 'localhost:8081')}`;
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || `${developmentOrigin}/api`;
 
-export const fetchProperties = async () => {
+export const fetchProperties = async (query = '') => {
     try {
         const response = await fetch(
-            `${API_BASE_URL}/properties/`
+            `${API_BASE_URL}/properties/${query ? `?${query}` : ''}`
         );
 
         if (!response.ok) {
@@ -54,7 +54,7 @@ export const fetchCategories = async () => {
 
 
 
-// 🌟 NAYA: Razorpay ke liye API calls
+// ðŸŒŸ NAYA: Razorpay ke liye API calls
 export const createPaymentOrder = async (amount: number) => {
     try {
         const response = await fetch(`${API_BASE_URL}/create-order/`, {
@@ -88,28 +88,13 @@ export const verifyPayment = async (paymentData: any, propertyId: string | strin
 
 
 
-// 🌟 Fetch Profile Data
+// ðŸŒŸ Fetch Profile Data
 export const fetchProfile = async () => {
-    try {
-        const response = await fetch(`${API_BASE_URL}/profile/`);
-        return await response.json();
-    } catch (error) {
-        console.error("Profile fetch error:", error);
-        return null;
-    }
+    const { studentRequest, studentToken } = await import('./student-api');
+    if (!await studentToken()) return null;
+    return studentRequest('student/profile/');
 };
-
-// 🌟 Update Profile Data
 export const updateProfile = async (profileData: any) => {
-    try {
-        const response = await fetch(`${API_BASE_URL}/profile/`, {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(profileData),
-        });
-        return await response.json();
-    } catch (error) {
-        console.error("Profile update error:", error);
-        return null;
-    }
+    const { studentRequest } = await import('./student-api');
+    return studentRequest('student/profile/', { method: 'PUT', body: JSON.stringify(profileData) });
 };

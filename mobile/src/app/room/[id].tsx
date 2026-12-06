@@ -9,6 +9,7 @@ import { API_BASE_URL } from "../../services/api";
 import { RoomPhoto } from "../../components/room-photo";
 import { getSavedIds, setSaved } from "../../services/wishlist";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { studentToken } from '../../services/student-api';
 
 const { height, width } = Dimensions.get("window");
 
@@ -69,7 +70,8 @@ export default function RoomDetailsScreen() {
         }
     }, [loading, screenOpacity, fadeAnim, slideUpAnim, bottomBarAnim]);
 
-    const toggleSave = () => {
+    const toggleSave = async () => {
+        if (!await studentToken()) { router.push('/login'); return; }
         setSaved(String(id), !isSaved).then(() => setIsSaved(!isSaved)).catch(() => Alert.alert('Unable to save', 'Please try again.'));
         Animated.sequence([
             Animated.timing(heartScale, { toValue: 0.7, duration: 100, useNativeDriver: false }),
@@ -157,6 +159,7 @@ export default function RoomDetailsScreen() {
                     )}
 
                     <Text style={styles.title}>{roomDetails?.title}</Text>
+                    {roomDetails?.owner_verified && <Text style={styles.description}>✓ Owner details reviewed by admin</Text>}
 
                     <View style={styles.locationRow}>
                         <Ionicons name="location" size={18} color="#007AFF" />
@@ -195,6 +198,11 @@ export default function RoomDetailsScreen() {
                     {Number(roomDetails?.deposit) > 0 && <Text style={styles.description}>Security deposit: ₹{Number(roomDetails.deposit).toLocaleString('en-IN')}</Text>}
                     {!!roomDetails?.rules && <Text style={styles.description}>House rules: {roomDetails.rules}</Text>}
                     {!!roomDetails?.amenities?.length && <Text style={styles.description}>Facilities: {roomDetails.amenities.map((item: { name: string }) => item.name).join(', ')}</Text>}
+                    <Text style={styles.description}>{roomDetails.furnished ? 'Furnished' : 'Not furnished'} · {roomDetails.meals_included ? 'Meals included' : 'Meals not included'} · {roomDetails.sharing} sharing</Text>
+                    {!!roomDetails.college_name && <Text style={styles.description}>Nearby college: {roomDetails.college_name}{roomDetails.college_distance_km !== null ? ` · approx. ${roomDetails.college_distance_km} km (owner estimate)` : ''}</Text>}
+                    {roomDetails.latitude !== null && roomDetails.longitude !== null && <TouchableOpacity onPress={() => router.push({ pathname: '/map', params: { property: String(id) } })}><Text style={styles.sectionTitle}>View location on map →</Text></TouchableOpacity>}
+                    {!!roomDetails.owner && roomDetails.is_available && <TouchableOpacity onPress={() => router.push({ pathname: '/request-visit', params: { property: String(id) } })}><Text style={styles.sectionTitle}>Request a visit →</Text></TouchableOpacity>}
+                    <TouchableOpacity onPress={() => router.push({ pathname: '/report', params: { property: String(id) } })}><Text style={styles.description}>Report a problem with this listing</Text></TouchableOpacity>
 
                     <View style={styles.divider} />
 

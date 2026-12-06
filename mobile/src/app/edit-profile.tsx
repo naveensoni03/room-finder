@@ -12,6 +12,7 @@ export default function EditProfileScreen() {
     const insets = useSafeAreaInsets();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
 
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
@@ -29,24 +30,21 @@ export default function EditProfileScreen() {
                 setPhone(data.phone || "");
                 setBio(data.bio || "");
             }
-        }).finally(() => {
+        }).catch(() => { router.replace('/login'); }).finally(() => {
             if (active) setLoading(false);
         });
         return () => { active = false; };
-    }, []);
+    }, [router]);
 
     // Save data to Django Backend
     const handleSave = async () => {
         setSaving(true);
-        const response = await updateProfile({ name, email, phone, bio });
-        setSaving(false);
-
-        if (response && response.success) {
-            alert("Profile Updated Successfully in Database! ✅");
-            router.back();
-        } else {
-            alert("Failed to update profile. Please try again.");
-        }
+        setError('');
+        try {
+            const response = await updateProfile({ name, phone, bio });
+            if (response?.success) router.back();
+        } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not save profile.'); }
+        finally { setSaving(false); }
     };
 
     if (loading) {
@@ -64,6 +62,7 @@ export default function EditProfileScreen() {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.formContainer}>
+                {!!error && <Text style={{ color: '#A33E36' }}>{error}</Text>}
                 <View style={styles.avatarSection}>
                     <View style={styles.avatarPlaceholder}><Ionicons name="camera" size={30} color="#fff" /></View>
                     <Text style={styles.changePhotoText}>Profile photo upload is not available yet</Text>
@@ -75,7 +74,7 @@ export default function EditProfileScreen() {
                 </View>
                 <View style={styles.inputGroup}>
                     <Text style={styles.label}>Email Address</Text>
-                    <TextInput style={styles.input} value={email} onChangeText={setEmail} keyboardType="email-address" />
+                    <TextInput style={styles.input} value={email} editable={false} keyboardType="email-address" />
                 </View>
                 <View style={styles.inputGroup}>
                     <Text style={styles.label}>Phone Number</Text>

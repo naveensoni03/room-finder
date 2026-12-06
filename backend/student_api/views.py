@@ -11,7 +11,8 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
-from django.db.models import Q
+from django.db.models import Q, Value, FloatField
+from django.db.models.functions import ACos, Cos, Sin, Radians, Least, Greatest, Cast
 from decimal import Decimal, InvalidOperation
 from rest_framework.exceptions import ValidationError
 from .models import Category, Amenity, OwnerProfile, Property, SavedProperty
@@ -30,7 +31,7 @@ class AmenityViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AmenitySerializer
 
 class PropertyViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Property.objects.select_related('category').prefetch_related('amenities', 'photos').all()
+    queryset = Property.objects.select_related('category', 'owner__owner_profile').prefetch_related('amenities', 'photos').filter(moderation_status='approved')
     serializer_class = PropertySerializer
 
     def get_queryset(self):
@@ -59,8 +60,41 @@ class PropertyViewSet(viewsets.ReadOnlyModelViewSet):
             if available not in ('true', 'false'):
                 raise ValidationError({'available': 'Use true or false.'})
             queryset = queryset.filter(is_available=available == 'true')
+        for parameter in ('furnished', 'meals_included'):
+            value = params.get(parameter)
+            if value is not None:
+                if value not in ('true', 'false'):
+                    raise ValidationError({parameter: 'Use true or false.'})
+                queryset = queryset.filter(**{parameter: value == 'true'})
+        if params.get('sharing'):
+            if params['sharing'] not in ('single', 'double', 'triple', 'shared'):
+                raise ValidationError({'sharing': 'Invalid sharing option.'})
+            queryset = queryset.filter(sharing=params['sharing'])
+        if params.get('college'):
+            queryset = queryset.filter(college_name__icontains=params['college'].strip())
+        if params.get('max_college_distance'):
+            try:
+                distance = Decimal(params['max_college_distance'])
+                if not distance.is_finite() or distance < 0:
+                    raise InvalidOperation
+            except InvalidOperation:
+                raise ValidationError({'max_college_distance': 'Enter a non-negative distance.'})
+            queryset = queryset.filter(college_distance_km__lte=distance)
+        has_location = 'latitude' in params or 'longitude' in params
+        if has_location:
+            try:
+                lat, lon = float(params['latitude']), float(params['longitude'])
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    raise ValueError
+                radius = float(params.get('radius_km', '25'))
+                if not 0 < radius <= 500:
+                    raise ValueError
+            except (KeyError, ValueError):
+                raise ValidationError({'location': 'Provide valid latitude, longitude and radius (0–500 km).'})
+            dot = Sin(Radians(Value(lat))) * Sin(Radians(Cast('latitude', FloatField()))) + Cos(Radians(Value(lat))) * Cos(Radians(Cast('latitude', FloatField()))) * Cos(Radians(Cast('longitude', FloatField())) - Radians(Value(lon)))
+            queryset = queryset.exclude(latitude=None).exclude(longitude=None).annotate(distance_km=Value(6371.0) * ACos(Least(Value(1.0), Greatest(Value(-1.0), dot)))).filter(distance_km__lte=radius)
         ordering = params.get('ordering', '-created_at')
-        if ordering not in ('price', '-price', '-rating', '-created_at'):
+        if ordering not in ('price', '-price', '-rating', '-created_at', 'distance_km') or (ordering == 'distance_km' and not has_location):
             raise ValidationError({'ordering': 'Unsupported sorting option.'})
         return queryset.order_by(ordering, 'id')
 
@@ -71,14 +105,17 @@ class SavedPropertyViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return SavedProperty.objects.filter(student=self.request.user)
+        return SavedProperty.objects.filter(student=self.request.user, property__moderation_status='approved')
 
     def perform_create(self, serializer):
-        serializer.save(student=self.request.user)
+        property_obj = serializer.validated_data['property']
+        SavedProperty.objects.get_or_create(student=self.request.user, property=property_obj)
+        serializer.instance = SavedProperty.objects.get(student=self.request.user, property=property_obj)
 
 
 class OwnerAuthThrottle(AnonRateThrottle):
-    rate = '10/hour'
+    rate = '20/minute'
+    scope = 'owner_auth'
 
 
 class IsOwner(BasePermission):
@@ -152,6 +189,12 @@ class OwnerPropertyViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    def perform_update(self, serializer):
+        if set(self.request.data) - {'is_available'}:
+            serializer.save(moderation_status='pending', moderation_note='')
+        else:
+            serializer.save()
 
 # --- NAYA: RAZORPAY PAYMENT ENGINE ---
 

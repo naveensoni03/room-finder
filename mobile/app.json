@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "mobile",
+    "name": "RoomFinder",
     "slug": "mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mobile",
@@ -18,7 +18,8 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.mobile"
+      "package": "com.anonymous.mobile",
+      "versionCode": 2
     },
     "web": {
       "output": "static",
@@ -34,7 +35,21 @@
           "imageWidth": 76
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose room photos to upload to your listing.",
+          "microphonePermission": false,
+          "cameraPermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Find nearby rooms or set your property location."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

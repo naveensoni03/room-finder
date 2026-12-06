@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomPhoto } from '../../components/room-photo';
 import { fetchProperties } from '../../services/api';
+import { loadFilters, filterQuery } from '../../services/filters';
 
 type Room = {
     id: number; title: string; location: string; category_name: string;
@@ -23,7 +24,7 @@ export default function SearchTab() {
         let active = true;
         setLoading(true);
         setError('');
-        fetchProperties().then(data => {
+        loadFilters().then(filters => fetchProperties(filterQuery(filters))).then(data => {
             if (active) setRooms(Array.isArray(data) ? data : data?.results ?? []);
         }).catch(caught => {
             if (active) setError(caught instanceof Error ? caught.message : 'Search could not load.');
@@ -48,6 +49,10 @@ export default function SearchTab() {
                 {!!query && <Pressable accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}>
                     <Ionicons name="close-circle" size={23} color="#806C61" />
                 </Pressable>}
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
+                <Pressable onPress={() => router.push('/filters')}><Text style={styles.retry}>Budget & facilities filters</Text></Pressable>
+                <Pressable onPress={() => router.push({ pathname: '/map', params: { search: query } })}><Text style={styles.retry}>Map view</Text></Pressable>
             </View>
             {loading ? <ActivityIndicator style={styles.loading} size="large" color="#A35131" />
                 : error ? <View style={styles.loading}><Text>{error}</Text><Pressable onPress={() => setRetry(count => count + 1)}><Text style={styles.retry}>Try again</Text></Pressable></View>

@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+import uuid
 
 # 1. Room Categories (PG, Flat, Hostel, Room)
 class Category(models.Model):
@@ -34,6 +35,15 @@ class Property(models.Model):
     description = models.TextField()
     rules = models.TextField(blank=True)
     is_available = models.BooleanField(default=True)
+    furnished = models.BooleanField(default=False)
+    meals_included = models.BooleanField(default=False)
+    sharing = models.CharField(max_length=12, choices=[('single', 'Single'), ('double', 'Double'), ('triple', 'Triple'), ('shared', 'Shared')], default='single')
+    college_name = models.CharField(max_length=160, blank=True)
+    college_distance_km = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
+    moderation_status = models.CharField(max_length=12, choices=[('pending', 'Pending'), ('approved', 'Approved'), ('rejected', 'Rejected')], default='pending')
+    moderation_note = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
@@ -54,6 +64,10 @@ class OwnerProfile(models.Model):
     phone = models.CharField(max_length=15, unique=True)
     display_name = models.CharField(max_length=100)
     is_phone_verified = models.BooleanField(default=False)
+    verification_status = models.CharField(max_length=12, choices=[('unsubmitted', 'Not submitted'), ('pending', 'Pending'), ('approved', 'Approved'), ('rejected', 'Rejected')], default='unsubmitted')
+    business_name = models.CharField(max_length=160, blank=True)
+    business_address = models.TextField(blank=True)
+    verification_note = models.TextField(blank=True)
 
     def __str__(self):
         return self.display_name
@@ -81,3 +95,37 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class StudentProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='student_profile')
+    email = models.EmailField(unique=True)
+    name = models.CharField(max_length=100)
+    phone = models.CharField(max_length=15, blank=True)
+    bio = models.TextField(blank=True)
+
+
+class UploadedPhoto(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='uploaded_photos')
+    content = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class VisitRequest(models.Model):
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='visit_requests')
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='visit_requests')
+    scheduled_at = models.DateTimeField()
+    message = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=12, choices=[('requested', 'Requested'), ('accepted', 'Accepted'), ('rejected', 'Rejected'), ('cancelled', 'Cancelled')], default='requested')
+    owner_reply = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ListingReport(models.Model):
+    reporter = models.ForeignKey(User, on_delete=models.CASCADE, related_name='listing_reports')
+    property = models.ForeignKey(Property, on_delete=models.CASCADE)
+    reason = models.CharField(max_length=20, choices=[('fraud', 'Suspected fraud'), ('photos', 'Wrong photos'), ('unavailable', 'Unavailable'), ('other', 'Other')])
+    details = models.CharField(max_length=1000)
+    status = models.CharField(max_length=12, choices=[('open', 'Open'), ('resolved', 'Resolved'), ('dismissed', 'Dismissed')], default='open')
+    created_at = models.DateTimeField(auto_now_add=True)

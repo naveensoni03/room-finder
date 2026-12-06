@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useEffect, useState, useCallback } from "react";
 import { fetchProfile } from "../../services/api"; // 🌟 Backend API Import
-import { ownerLogout } from '../../services/owner-api';
+import { studentLogout } from '../../services/student-api';
 import { getSavedIds } from '../../services/wishlist';
 
 export default function ProfileScreen() {
@@ -20,12 +20,7 @@ export default function ProfileScreen() {
     useFocusEffect(
         useCallback(() => {
             getSavedIds().then(ids => setSavedCount(ids.length)).catch(() => setSavedCount(0));
-            fetchProfile().then((data) => {
-                if (data) {
-                    setUserData(data);
-                }
-                setLoading(false);
-            });
+            fetchProfile().then(setUserData).catch(() => setUserData(null)).finally(() => setLoading(false));
         }, [])
     );
 
@@ -37,7 +32,7 @@ export default function ProfileScreen() {
     }, [fadeAnim, slideUpAnim]);
 
     // 🌟 REAL WORKING ACTIONS
-    const handleEditProfile = () => router.push("/edit-profile");
+    const handleEditProfile = () => router.push(userData ? '/edit-profile' : '/login');
     const handlePaymentMethods = () => Alert.alert("Coming Soon", "Payment methods management will be available in the next update!");
     const handleNotifications = () => Alert.alert("Notifications", "You have no new alerts. You are up to date! 🔔");
     const handleHelp = () => Linking.openURL("mailto:support@roomfinder.com?subject=Need Help");
@@ -45,7 +40,7 @@ export default function ProfileScreen() {
 
     const handleLogout = () => {
         const logout = async () => {
-            try { await ownerLogout(); } catch { /* local session is cleared in ownerLogout */ }
+            try { await studentLogout(); } catch { /* local session is cleared on logout */ }
             router.replace('/login');
         };
         if (Platform.OS === 'web') {
@@ -76,13 +71,13 @@ export default function ProfileScreen() {
                                     <ActivityIndicator size="small" color="#fff" style={{ alignSelf: 'flex-start' }} />
                                 ) : (
                                     <>
-                                        <Text style={styles.userName}>{userData?.name || "Naveen Soni"}</Text>
-                                        <Text style={styles.userEmail}>{userData?.email || "softwareengineer@example.com"}</Text>
+                                        <Text style={styles.userName}>{userData?.name || 'Guest'}</Text>
+                                        <Text style={styles.userEmail}>{userData?.email || 'Sign in for a private profile and wishlist'}</Text>
                                     </>
                                 )}
                                 <View style={styles.badge}>
                                     <Ionicons name="information-circle-outline" size={14} color="#10B981" />
-                                    <Text style={styles.badgeText}>Demo student profile</Text>
+                                    <Text style={styles.badgeText}>{userData ? 'Student account' : 'Guest browsing'}</Text>
                                 </View>
                             </View>
                             <TouchableOpacity style={styles.editBtn} onPress={handleEditProfile} activeOpacity={0.7}>
@@ -109,6 +104,8 @@ export default function ProfileScreen() {
                     </TouchableOpacity>
 
                     <Text style={styles.sectionTitle}>General</Text>
+                    <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/visits')}><Text style={styles.menuTitle}>My visit requests</Text><Ionicons name="calendar-outline" size={22} color="#A35131" /></TouchableOpacity>
+                    {!userData && <TouchableOpacity style={styles.menuItem} onPress={() => router.push('/login')}><Text style={styles.menuTitle}>Sign in / Create student account</Text></TouchableOpacity>}
                     <View style={styles.menuGroup}>
                         <TouchableOpacity style={styles.menuItem} onPress={handleEditProfile} activeOpacity={0.7}>
                             <View style={[styles.menuIconBox, { backgroundColor: "#EEF2FF" }]}><Ionicons name="person-outline" size={20} color="#4F46E5" /></View>

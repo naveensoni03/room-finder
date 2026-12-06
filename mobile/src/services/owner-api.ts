@@ -11,6 +11,15 @@ export type OwnerAccount = {
 };
 
 export type OwnerListing = {
+  furnished: boolean;
+  meals_included: boolean;
+  sharing: string;
+  college_name: string;
+  college_distance_km: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  moderation_status: string;
+  moderation_note: string;
   id: number;
   title: string;
   location: string;
@@ -27,6 +36,13 @@ export type OwnerListing = {
 };
 
 export type ListingInput = {
+  furnished?: boolean;
+  meals_included?: boolean;
+  sharing?: string;
+  college_name?: string;
+  college_distance_km?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
   title: string;
   location: string;
   price: string;
@@ -121,3 +137,16 @@ export async function ownerLogout() {
 }
 
 export const clearOwnerSession = () => setToken(null);
+export { request as ownerRequest };
+
+export async function uploadOwnerPhoto(asset: { uri: string; mimeType?: string; fileName?: string | null; file?: File }) {
+  const token = await getToken();
+  if (!token) throw new Error('Owner sign-in required.');
+  const form = new FormData();
+  if (Platform.OS === 'web' && asset.file) form.append('photo', asset.file);
+  else form.append('photo', { uri: asset.uri, name: asset.fileName || 'room.jpg', type: asset.mimeType || 'image/jpeg' } as unknown as Blob);
+  const response = await fetch(`${API_BASE_URL}/owner/photos/`, { method: 'POST', headers: { Authorization: `Token ${token}` }, body: form });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.photo?.[0] || data.detail || 'Photo upload failed.');
+  return data.image_url as string;
+}

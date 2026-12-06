@@ -59,6 +59,11 @@ class Command(BaseCommand):
         ]
         created_count = 0
         property_fields = {field.name for field in Property._meta.fields}
+        centers = {
+            'Jaipur': ('26.912400', '75.787300'), 'Delhi': ('28.613900', '77.209000'),
+            'Pune': ('18.520400', '73.856700'), 'Indore': ('22.719600', '75.857700'),
+            'Bengaluru': ('12.971600', '77.594600'), 'Lucknow': ('26.846700', '80.946200'),
+        }
         for index, (name, category, location, price, features) in enumerate(rooms):
             # Only insert missing demo records; preserve existing listings and edits.
             room, created = Property.objects.get_or_create(
@@ -90,6 +95,18 @@ class Command(BaseCommand):
                     models.PropertyPhoto(property=room, image_url=photos[(index + offset + 1) % len(photos)], position=offset)
                     for offset in range(3)
                 ])
+            if 'latitude' in property_fields and room.latitude is None and not room.college_name:
+                city = location.rsplit(', ', 1)[-1]
+                lat, lon = centers[city]
+                room.latitude = Decimal(lat) + Decimal(index % 4) / Decimal('1000')
+                room.longitude = Decimal(lon) + Decimal(index % 3) / Decimal('1000')
+                room.college_name = f'DEMO college, {city} (fictional)'
+                room.college_distance_km = Decimal(index % 5 + 1)
+                room.furnished = index % 2 == 0
+                room.meals_included = 'Meals' in features
+                room.sharing = ['single', 'double', 'triple', 'shared'][index % 4]
+                room.description += ' Demo map markers are illustrative city-area coordinates, not real rental addresses.'
+                room.save(update_fields=['latitude', 'longitude', 'college_name', 'college_distance_km', 'furnished', 'meals_included', 'sharing', 'description'])
         self.stdout.write(self.style.SUCCESS(
             f'Created {created_count} demo rooms; {len(rooms) - created_count} already present. '
             'Existing listings and admin credentials were preserved.'

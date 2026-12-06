@@ -7,7 +7,10 @@ import {
 } from 'react-native';
 import { RoomPhoto } from '../../components/room-photo';
 import { API_BASE_URL } from '../../services/api';
-import { createOwnerListing, ownerListing, updateOwnerListing, type ListingInput } from '../../services/owner-api';
+import { createOwnerListing, ownerListing, updateOwnerListing, uploadOwnerPhoto, type ListingInput } from '../../services/owner-api';
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
+import { Field, Button } from '../../components/feature-ui';
 
 type Choice = { id: number; name: string };
 
@@ -31,6 +34,14 @@ export default function OwnerListingForm() {
   const [rules, setRules] = useState('');
   const [selectedAmenities, setSelectedAmenities] = useState<number[]>([]);
   const [available, setAvailable] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [furnished, setFurnished] = useState(false);
+  const [meals, setMeals] = useState(false);
+  const [sharing, setSharing] = useState('single');
+  const [college, setCollege] = useState('');
+  const [collegeDistance, setCollegeDistance] = useState('');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -59,6 +70,9 @@ export default function OwnerListingForm() {
           setRules(room.rules || '');
           setSelectedAmenities(room.amenities.map(item => item.id));
           setAvailable(room.is_available);
+          setFurnished(room.furnished); setMeals(room.meals_included); setSharing(room.sharing);
+          setCollege(room.college_name); setCollegeDistance(room.college_distance_km ?? '');
+          setLatitude(room.latitude ?? ''); setLongitude(room.longitude ?? '');
         } else {
           setCategory(categoryList[0]?.id ?? null);
         }
@@ -74,6 +88,35 @@ export default function OwnerListingForm() {
 
   function toggleAmenity(id: number) {
     setSelectedAmenities(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  }
+
+  async function pickPhotos() {
+    setError('');
+    const existing = photoUrls.split(/[\n,]+/).map(url => url.trim()).filter(Boolean);
+    const remaining = 6 - (imageUrl ? 1 : 0) - existing.length;
+    if (remaining <= 0) { setError('Maximum 6 photos including the cover. Remove a photo before adding another.'); return; }
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: remaining, quality: 0.7 });
+      if (result.canceled) return;
+      setUploading(true);
+      let cover = imageUrl;
+      const more = [...existing];
+      for (const asset of result.assets.slice(0, remaining)) {
+        const url = await uploadOwnerPhoto(asset);
+        if (!cover) cover = url; else more.push(url);
+        setImageUrl(cover); setPhotoUrls(more.join('\n'));
+      }
+    } catch (caught) { setError(caught instanceof Error ? caught.message : 'Could not upload photos.'); }
+    finally { setUploading(false); }
+  }
+
+  async function locateProperty() {
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) { setError('Location permission was denied. You can enter coordinates manually.'); return; }
+      const point = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      setLatitude(point.coords.latitude.toFixed(6)); setLongitude(point.coords.longitude.toFixed(6));
+    } catch { setError('Could not read location. Enter coordinates manually.'); }
   }
 
   async function save() {
@@ -95,6 +138,9 @@ export default function OwnerListingForm() {
       deposit: deposit.trim(), category, image_url: imageUrl.trim(),
       photo_urls: photos, description: description.trim(), rules: rules.trim(),
       is_available: available, amenity_ids: selectedAmenities,
+      furnished, meals_included: meals, sharing, college_name: college.trim(),
+      college_distance_km: collegeDistance.trim() || null,
+      latitude: latitude.trim() || null, longitude: longitude.trim() || null,
     };
     setSaving(true);
     setError('');
@@ -114,6 +160,7 @@ export default function OwnerListingForm() {
       <Pressable style={styles.back} onPress={() => router.replace('/owner')} accessibilityLabel="Back to owner dashboard"><Ionicons name="arrow-back" size={23} color="#263532" /><Text style={styles.backText}>Owner dashboard</Text></Pressable>
       <Text style={styles.title}>{listingId ? 'Edit your listing' : 'Add your room'}</Text>
       <Text style={styles.subtitle}>Keep the details clear so students know what to expect.</Text>
+      <Text style={styles.hint}>New listings and content changes require admin approval before publication. Availability changes are immediate.</Text>
       {loading ? <View style={styles.loading}><ActivityIndicator color="#A35131" size="large" /></View> : <>
         {!!error && <Text style={styles.error}>{error}</Text>}
         <View style={styles.card}>
@@ -128,12 +175,23 @@ export default function OwnerListingForm() {
           </View>
           <Text style={styles.label}>Description *</Text><TextInput style={[styles.input, styles.multiline]} multiline textAlignVertical="top" value={description} onChangeText={setDescription} placeholder="Room size, nearby college, food and other details" />
           <Text style={styles.label}>House rules</Text><TextInput style={[styles.input, styles.multiline]} multiline textAlignVertical="top" value={rules} onChangeText={setRules} placeholder="Check-in time, guests, smoking policy..." />
+          <View style={styles.availability}><Text style={styles.label}>Furnished</Text><Switch value={furnished} onValueChange={setFurnished} accessibilityLabel="Furnished" /></View>
+          <View style={styles.availability}><Text style={styles.label}>Meals included</Text><Switch value={meals} onValueChange={setMeals} accessibilityLabel="Meals included" /></View>
+          <Text style={styles.label}>Sharing</Text><View style={styles.chips}>{['single', 'double', 'triple', 'shared'].map(value => <Pressable key={value} onPress={() => setSharing(value)} style={[styles.chip, sharing === value && styles.chipActive]}><Text style={[styles.chipText, sharing === value && styles.chipTextActive]}>{value}</Text></Pressable>)}</View>
+          <Field label="Nearby college" value={college} onChangeText={setCollege} maxLength={160} />
+          <Field label="Approximate distance to this college (km)" value={collegeDistance} onChangeText={setCollegeDistance} keyboardType="decimal-pad" />
+          <Text style={styles.hint}>Provide an honest estimate; this is shown as owner-provided distance.</Text>
+          <Button title="Use my current location for this property" onPress={() => void locateProperty()} />
+          <Field label="Property latitude" value={latitude} onChangeText={setLatitude} keyboardType="numbers-and-punctuation" />
+          <Field label="Property longitude" value={longitude} onChangeText={setLongitude} keyboardType="numbers-and-punctuation" />
+          <Text style={styles.hint}>Coordinates are public. Use the property location, not a private personal address.</Text>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.section}>Photos and facilities</Text>
-          <Text style={styles.hint}>Paste direct public image links. Device photo upload is not set up yet.</Text>
-          <Text style={styles.label}>Cover photo link</Text><TextInput style={styles.input} value={imageUrl} onChangeText={setImageUrl} placeholder="https://example.com/room.jpg" autoCapitalize="none" />
+          <Text style={styles.hint}>Choose room photos from your phone (up to 5 MB each). Uploaded photos are public listing images.</Text>
+          <Button title={uploading ? 'Uploading…' : 'Choose photos from phone'} disabled={uploading} onPress={() => void pickPhotos()} />
+          <Text style={styles.label}>Cover photo (optional link)</Text><TextInput style={styles.input} value={imageUrl} onChangeText={setImageUrl} placeholder="Or paste a public photo link" autoCapitalize="none" />
           {!!imageUrl.trim() && <RoomPhoto url={imageUrl.trim()} style={styles.preview} />}
           <Text style={styles.label}>More photo links (one per line, up to 5)</Text><TextInput style={[styles.input, styles.multiline]} multiline textAlignVertical="top" value={photoUrls} onChangeText={setPhotoUrls} placeholder="https://example.com/kitchen.jpg" autoCapitalize="none" />
           <Text style={styles.label}>Facilities</Text><View style={styles.chips}>{amenities.map(item => <Pressable key={item.id} style={[styles.chip, selectedAmenities.includes(item.id) && styles.chipActive]} onPress={() => toggleAmenity(item.id)}><Text style={[styles.chipText, selectedAmenities.includes(item.id) && styles.chipTextActive]}>{item.name}</Text></Pressable>)}</View>
@@ -142,7 +200,7 @@ export default function OwnerListingForm() {
         <View style={styles.card}>
           <View style={styles.availability}><View><Text style={styles.section}>Available for students</Text><Text style={styles.hint}>Turn off when the room is full.</Text></View><Switch value={available} onValueChange={setAvailable} trackColor={{ true: '#A35131' }} /></View>
         </View>
-        <Pressable style={[styles.saveButton, saving && styles.disabled]} onPress={save} disabled={saving} accessibilityRole="button">{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{listingId ? 'Save changes' : 'Publish listing'}</Text>}</Pressable>
+        <Pressable style={[styles.saveButton, (saving || uploading) && styles.disabled]} onPress={save} disabled={saving || uploading} accessibilityRole="button">{saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>{listingId ? 'Save changes for review' : 'Submit listing for review'}</Text>}</Pressable>
       </>}
     </ScrollView>
   );

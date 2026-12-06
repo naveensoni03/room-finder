@@ -68,6 +68,7 @@ class ListingJourneyTests(APITestCase):
         response = self.client.post('/api/owner/properties/', self.payload, format='json')
         self.assertEqual(response.status_code, 201, response.data)
         pk = response.data['id']
+        Property.objects.filter(pk=pk).update(moderation_status='approved')
         self.assertEqual(response.data['owner'], self.owner.id)
         self.assertEqual(len(response.data['photos']), 2)
         response = self.client.patch(f'/api/owner/properties/{pk}/', {
@@ -75,6 +76,7 @@ class ListingJourneyTests(APITestCase):
             'photo_urls': ['https://example.com/new-photo.jpg'],
         }, format='json')
         self.assertEqual(response.status_code, 200)
+        Property.objects.filter(pk=pk).update(moderation_status='approved')
         self.client.credentials()
         detail = self.client.get(f'/api/properties/{pk}/')
         self.assertEqual(detail.data['price'], '5600.00')

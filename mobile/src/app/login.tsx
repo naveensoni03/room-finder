@@ -1,218 +1,49 @@
-import { Ionicons } from "@expo/vector-icons";
-import { roomFallback } from "../components/room-photo";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
-import { Animated, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useState } from 'react';
+import { router } from 'expo-router';
+import { ActivityIndicator, Pressable, Text, TextInput, View, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { studentAuth } from '../services/student-api';
 
 export default function LoginScreen() {
-    const [slideAnim] = useState(() => new Animated.Value(50));
-    const [fadeAnim] = useState(() => new Animated.Value(0));
-    const [isFocused, setIsFocused] = useState(false);
-
-    useEffect(() => {
-        Animated.parallel([
-            Animated.timing(fadeAnim, {
-                toValue: 1,
-                duration: 800,
-                useNativeDriver: false,
-            }),
-            Animated.spring(slideAnim, {
-                toValue: 0,
-                tension: 40,
-                friction: 7,
-                useNativeDriver: false,
-            })
-        ]).start();
-    }, [fadeAnim, slideAnim]);
-
-    return (
-        <ImageBackground
-            source={roomFallback}
-            style={styles.bgImage}
-            resizeMode="cover" /* 🛠️ Image warning fix ki */
-        >
-            <View style={styles.overlay} />
-
-            <View style={styles.container}>
-                <Animated.View style={[styles.contentWrapper, {
-                    opacity: fadeAnim,
-                    transform: [{ translateY: slideAnim }]
-                }]}>
-
-                    <View style={styles.header}>
-                        <Ionicons name="home" size={45} color="#fff" style={styles.headerIcon} />
-                        <Text style={styles.title}>RoomFinder</Text>
-                        <Text style={styles.subtitle}>Find your perfect space today</Text>
-                    </View>
-
-                    {/* Premium Transparent Glass Card */}
-                    <View style={styles.card}>
-                        <Text style={styles.cardTitle}>Welcome Back 👋</Text>
-
-                        <Text style={styles.inputLabel}>Mobile Number</Text>
-                        <View style={[styles.inputWrapper, isFocused && styles.inputWrapperFocused]}>
-                            <Ionicons name="call" size={20} color={isFocused ? "#111" : "#888"} style={styles.inputIcon} />
-                            <TextInput
-                                style={styles.input}
-                                placeholder="+91 00000 00000"
-                                keyboardType="phone-pad"
-                                placeholderTextColor="#aaa"
-                                onFocus={() => setIsFocused(true)}
-                                onBlur={() => setIsFocused(false)}
-                            />
-                        </View>
-
-                        <Pressable
-                            onPress={() => router.replace("/(tabs)")}
-                            style={({ pressed }) => [styles.studentButton, pressed && styles.buttonPressed]}
-                        >
-                            <Text style={styles.buttonText}>Continue as Student</Text>
-                            <Ionicons name="arrow-forward" size={20} color="#fff" />
-                        </Pressable>
-
-                        <Text style={{ color: '#444', textAlign: 'center', marginBottom: 15 }}>Student access is a demo. Phone verification is not active.</Text>
-
-                        <Pressable
-                            onPress={() => router.push('/owner')}
-                            style={({ pressed }) => [styles.ownerButton, pressed && styles.buttonPressed]}
-                        >
-                            <Text style={styles.ownerButtonText}>Login as Owner</Text>
-                            <Ionicons name="arrow-forward" size={20} color="#111" />
-                        </Pressable>
-                    </View>
-
-                </Animated.View>
-            </View>
-        </ImageBackground>
-    );
-}
-
-const styles = StyleSheet.create({
-    bgImage: {
-        flex: 1,
-        width: "100%",
-        height: "100%",
-        justifyContent: "center",
-    },
-    overlay: {
-        position: "absolute",
-        top: 0,
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: "rgba(0,0,0,0.5)",
-    },
-    container: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 20,
-    },
-    contentWrapper: {
-        width: "100%",
-        maxWidth: 420,
-    },
-    header: {
-        alignItems: "center",
-        marginBottom: 35,
-    },
-    headerIcon: {
-        marginBottom: 10,
-    },
-    title: {
-        fontSize: 40,
-        fontWeight: "900",
-        color: "#fff",
-        letterSpacing: 1,
-    },
-    subtitle: {
-        fontSize: 16,
-        color: "#ddd",
-        marginTop: 5,
-        fontWeight: "500",
-    },
-    card: {
-        // ✨ Glassmorphism Effect: White color with 80% opacity
-        backgroundColor: "rgba(255, 255, 255, 0.82)",
-        padding: 28,
-        borderRadius: 24,
-        boxShadow: "0px 15px 35px rgba(0, 0, 0, 0.2)",
-        elevation: 10,
-    },
-    cardTitle: {
-        fontSize: 24,
-        fontWeight: "800",
-        color: "#111",
-        marginBottom: 25,
-        textAlign: "center",
-    },
-    inputLabel: {
-        fontSize: 14,
-        fontWeight: "700",
-        color: "#444",
-        marginBottom: 8,
-        marginLeft: 4,
-    },
-    inputWrapper: {
-        flexDirection: "row",
-        alignItems: "center",
-        // Halka transparent input box
-        backgroundColor: "rgba(255, 255, 255, 0.5)",
-        borderWidth: 1.5,
-        borderColor: "rgba(0,0,0,0.1)",
-        borderRadius: 16,
-        paddingHorizontal: 16,
-        marginBottom: 25,
-    },
-    inputWrapperFocused: {
-        borderColor: "#111",
-        backgroundColor: "#fff",
-    },
-    inputIcon: {
-        marginRight: 12,
-    },
-    input: {
-        flex: 1,
-        paddingVertical: 18,
-        fontSize: 16,
-        color: "#111",
-        fontWeight: "600",
-    },
-    studentButton: {
-        backgroundColor: "#111",
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 18,
-        borderRadius: 16,
-        marginBottom: 15,
-        boxShadow: "0px 8px 15px rgba(0, 0, 0, 0.2)",
-        elevation: 5,
-    },
-    buttonText: {
-        color: "#fff",
-        fontWeight: "700",
-        fontSize: 16,
-        marginRight: 10,
-    },
-    ownerButton: {
-        backgroundColor: "rgba(255, 255, 255, 0.6)",
-        flexDirection: "row",
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 18,
-        borderRadius: 16,
-        borderWidth: 1.5,
-        borderColor: "#111",
-    },
-    ownerButtonText: {
-        color: "#111",
-        fontWeight: "700",
-        fontSize: 16,
-        marginRight: 10,
-    },
-    buttonPressed: {
-        transform: [{ scale: 0.96 }],
-        opacity: 0.9,
+    const [mode, setMode] = useState<'login' | 'register'>('login');
+    const [name, setName] = useState('');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    async function submit() {
+        setBusy(true); setError('');
+        try { await studentAuth(mode, { name: name.trim(), email: email.trim(), password }); router.replace('/(tabs)'); }
+        catch (caught) { setError(caught instanceof Error ? caught.message : 'Sign-in failed. Check your connection.'); }
+        finally { setBusy(false); }
     }
+    return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <Text style={styles.brand}>ROOMFINDER</Text><Text style={styles.title}>Your next place starts here.</Text>
+            <View style={styles.card}>
+                <Text style={styles.heading}>{mode === 'register' ? 'Create student account' : 'Student sign in'}</Text>
+                {mode === 'register' && <><Text style={styles.label}>Your name</Text><TextInput accessibilityLabel="Student name" style={styles.input} value={name} onChangeText={setName} placeholder="Your name" /></>}
+                <Text style={styles.label}>Email address</Text><TextInput accessibilityLabel="Student email" style={styles.input} value={email} onChangeText={setEmail} placeholder="you@example.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+                <Text style={styles.label}>Password</Text><TextInput accessibilityLabel="Student password" style={styles.input} value={password} onChangeText={setPassword} placeholder="At least 8 characters" secureTextEntry autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
+                {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+                <Pressable style={styles.button} onPress={submit} disabled={busy}>{busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{mode === 'register' ? 'Create account' : 'Sign in'}</Text>}</Pressable>
+                <Pressable onPress={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}><Text style={styles.link}>{mode === 'login' ? 'New student? Create an account' : 'Already registered? Sign in'}</Text></Pressable>
+                <Pressable onPress={() => router.push('/owner')}><Text style={styles.link}>Owner sign in</Text></Pressable>
+                <Pressable onPress={() => router.replace('/(tabs)')}><Text style={styles.link}>Browse rooms as a guest</Text></Pressable>
+            </View>
+        </ScrollView>
+    </KeyboardAvoidingView>;
+}
+const styles = StyleSheet.create({
+    screen: { flex: 1, backgroundColor: '#F7F5EF' },
+    content: { flexGrow: 1, justifyContent: 'center', padding: 24, paddingVertical: 60, maxWidth: 520, width: '100%', alignSelf: 'center' },
+    brand: { color: '#A35131', fontWeight: '900', letterSpacing: 3, marginBottom: 15 },
+    title: { fontSize: 34, fontWeight: '900', color: '#263532', marginBottom: 26 },
+    card: { backgroundColor: '#fff', padding: 22, borderRadius: 24 },
+    heading: { fontSize: 23, fontWeight: '800', color: '#263532', marginBottom: 15 },
+    label: { marginBottom: 7, marginTop: 12, fontWeight: '700', color: '#354440' },
+    input: { minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: '#D8DDD4', paddingHorizontal: 14, color: '#263532' },
+    button: { minHeight: 52, backgroundColor: '#A35131', borderRadius: 12, justifyContent: 'center', alignItems: 'center', marginTop: 20 },
+    buttonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+    link: { textAlign: 'center', color: '#A35131', paddingVertical: 13, fontWeight: '700' },
+    error: { color: '#A33E36', marginTop: 14 },
 });

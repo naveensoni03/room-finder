@@ -153,6 +153,10 @@ export default function OwnerDashboard() {
           </Pressable>
 
           <View style={styles.sectionRow}><Text style={styles.sectionTitle}>Your rooms</Text><Pressable onPress={refresh}><Text style={styles.link}>Refresh</Text></Pressable></View>
+          <View style={styles.actions}>
+            <Pressable onPress={() => router.push({ pathname: '/visits', params: { role: 'owner' } })}><Text style={styles.link}>Visit requests</Text></Pressable>
+            <Pressable onPress={() => router.push('/owner/verification')}><Text style={styles.link}>Owner verification</Text></Pressable>
+          </View>
           {!!error && <Text style={styles.error}>{error}</Text>}
           {listings.length === 0 && <View style={styles.empty}>
             <Ionicons name="home-outline" size={38} color="#A35131" />
@@ -164,6 +168,8 @@ export default function OwnerDashboard() {
             <View style={styles.roomBody}>
               <View style={styles.roomHeading}><Text style={styles.roomTitle} numberOfLines={1}>{room.title}</Text><Text style={styles.price}>₹{Number(room.price).toLocaleString('en-IN')}/mo</Text></View>
               <Text style={styles.muted}>{room.location} · {room.category_name}</Text>
+              <Text style={styles.muted}>Admin review: {room.moderation_status}</Text>
+              {!!room.moderation_note && <Text style={styles.muted}>{room.moderation_note}</Text>}
               <Text style={[styles.status, room.is_available ? styles.statusLive : styles.statusOff]}>{room.is_available ? 'Available' : 'Unavailable'}</Text>
               <View style={styles.actions}>
                 <Pressable onPress={() => router.push({ pathname: '/owner/listing', params: { id: String(room.id) } })} style={styles.action}><Ionicons name="create-outline" size={18} color="#A35131" /><Text style={styles.actionText}>Edit</Text></Pressable>

@@ -19,13 +19,18 @@ class PropertyPhotoSerializer(serializers.ModelSerializer):
 
 
 class PropertySerializer(serializers.ModelSerializer):
+    owner_verified = serializers.SerializerMethodField()
+    distance_km = serializers.FloatField(read_only=True)
     category_name = serializers.CharField(source='category.name', read_only=True)
     amenities = AmenitySerializer(many=True, read_only=True)
     photos = PropertyPhotoSerializer(many=True, read_only=True)
 
+    def get_owner_verified(self, obj):
+        return bool(obj.owner_id and hasattr(obj.owner, 'owner_profile') and obj.owner.owner_profile.verification_status == 'approved')
+
     class Meta:
         model = Property
-        fields = '__all__'
+        exclude = ('moderation_note',)
 
 
 class OwnerPropertySerializer(PropertySerializer):
@@ -39,7 +44,20 @@ class OwnerPropertySerializer(PropertySerializer):
     )
 
     class Meta(PropertySerializer.Meta):
-        read_only_fields = ('owner', 'rating', 'reviews_count', 'created_at')
+        exclude = ()
+        read_only_fields = ('owner', 'rating', 'reviews_count', 'created_at', 'moderation_status', 'moderation_note')
+
+    def validate(self, attrs):
+        lat = attrs.get('latitude', getattr(self.instance, 'latitude', None))
+        lon = attrs.get('longitude', getattr(self.instance, 'longitude', None))
+        if (lat is None) != (lon is None):
+            raise serializers.ValidationError('Provide both latitude and longitude.')
+        if lat is not None and not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise serializers.ValidationError('Coordinates are outside the valid range.')
+        distance = attrs.get('college_distance_km')
+        if distance is not None and distance < 0:
+            raise serializers.ValidationError('College distance cannot be negative.')
+        return attrs
 
     def validate_price(self, value):
         if value <= 0:
@@ -78,6 +96,7 @@ class OwnerPropertySerializer(PropertySerializer):
 
 class SavedPropertySerializer(serializers.ModelSerializer):
     property = PropertySerializer(read_only=True)
+    property_id = serializers.PrimaryKeyRelatedField(source='property', queryset=Property.objects.filter(moderation_status='approved'), write_only=True)
 
     class Meta:
         model = SavedProperty

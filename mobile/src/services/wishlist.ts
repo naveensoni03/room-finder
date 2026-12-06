@@ -1,18 +1,18 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-const key = 'roomfinder.wishlist';
+import { studentRequest, studentToken } from './student-api';
 let pending = Promise.resolve();
 export async function getSavedIds(): Promise<string[]> {
-    const value = await AsyncStorage.getItem(key);
-    if (!value) return [];
-    const ids = JSON.parse(value);
-    return Array.isArray(ids) ? ids.map(String) : [];
+    if (!await studentToken()) return [];
+    const saved = await studentRequest<any[]>('saved-properties/');
+    return saved.map(item => String(item.property.id));
 }
 export function setSaved(id: string, saved: boolean): Promise<void> {
     const operation = pending.then(async () => {
-        const ids = new Set(await getSavedIds());
-        if (saved) ids.add(id);
-        else ids.delete(id);
-        await AsyncStorage.setItem(key, JSON.stringify([...ids]));
+        if (saved) await studentRequest('saved-properties/', { method: 'POST', body: JSON.stringify({ property_id: Number(id) }) });
+        else {
+            const records = await studentRequest<any[]>('saved-properties/');
+            const record = records.find(item => String(item.property.id) === id);
+            if (record) await studentRequest(`saved-properties/${record.id}/`, { method: 'DELETE' });
+        }
     });
     pending = operation.catch(() => {});
     return operation;

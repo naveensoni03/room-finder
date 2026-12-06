@@ -11,6 +11,8 @@ SECRET_KEY = os.environ.get(
 DEBUG = os.environ.get('DEBUG', 'True') == 'True' if not os.environ.get('RENDER') else False
 
 ALLOWED_HOSTS = ['*', '.onrender.com']
+if os.environ.get('RENDER'):
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 CSRF_TRUSTED_ORIGINS = [
     'https://*.onrender.com',
