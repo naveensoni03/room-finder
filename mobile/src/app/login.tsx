@@ -1,12 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { roomFallback } from "../components/room-photo";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Animated, ImageBackground, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 export default function LoginScreen() {
-    const slideAnim = useRef(new Animated.Value(50)).current;
-    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const [slideAnim] = useState(() => new Animated.Value(50));
+    const [fadeAnim] = useState(() => new Animated.Value(0));
     const [isFocused, setIsFocused] = useState(false);
 
     useEffect(() => {
@@ -23,7 +23,7 @@ export default function LoginScreen() {
                 useNativeDriver: false,
             })
         ]).start();
-    }, []);
+    }, [fadeAnim, slideAnim]);
 
     return (
         <ImageBackground
@@ -66,12 +66,14 @@ export default function LoginScreen() {
                             onPress={() => router.replace("/(tabs)")}
                             style={({ pressed }) => [styles.studentButton, pressed && styles.buttonPressed]}
                         >
-                            <Text style={styles.buttonText}>Login as Student</Text>
+                            <Text style={styles.buttonText}>Continue as Student</Text>
                             <Ionicons name="arrow-forward" size={20} color="#fff" />
                         </Pressable>
 
+                        <Text style={{ color: '#444', textAlign: 'center', marginBottom: 15 }}>Student access is a demo. Phone verification is not active.</Text>
+
                         <Pressable
-                            onPress={() => router.replace("/(tabs)")}
+                            onPress={() => router.push('/owner')}
                             style={({ pressed }) => [styles.ownerButton, pressed && styles.buttonPressed]}
                         >
                             <Text style={styles.ownerButtonText}>Login as Owner</Text>

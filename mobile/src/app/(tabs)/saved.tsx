@@ -1,8 +1,8 @@
-import { View, Text, StyleSheet, FlatList, Image, TouchableOpacity, ActivityIndicator, Animated } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Animated } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { RoomPhoto } from "../../components/room-photo";
 import { useRouter, useFocusEffect } from "expo-router";
-import { useCallback, useState, useRef } from "react";
+import { useCallback, useState } from "react";
 import { getSavedIds, setSaved } from "../../services/wishlist";
 import { fetchProperties } from "../../services/api";
 
@@ -10,15 +10,15 @@ export default function SavedScreen() {
     const router = useRouter();
     const [savedRooms, setSavedRooms] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const fadeAnim = useRef(new Animated.Value(0)).current;
+    const [loadError, setLoadError] = useState('');
+    const [fadeAnim] = useState(() => new Animated.Value(0));
 
     useFocusEffect(useCallback(() => {
-        // UI Demo: Asli app mein ye LocalStorage (AsyncStorage) ya DB se aayega.
-        // Abhi API se rooms fetch karke pehle 2 items nikal rahe hain wishlist UI dikhane ke liye.
+        setLoading(true);
+        setLoadError('');
         Promise.all([fetchProperties(), getSavedIds()]).then(([data, ids]) => {
-            if (Array.isArray(data) && data.length > 0) {
-                setSavedRooms(data.filter((room: any) => ids.includes(String(room.id))));
-            }
+            const rooms = Array.isArray(data) ? data : data?.results ?? [];
+            setSavedRooms(rooms.filter((room: any) => ids.includes(String(room.id))));
             setLoading(false);
 
             Animated.timing(fadeAnim, {
@@ -26,8 +26,11 @@ export default function SavedScreen() {
                 duration: 600,
                 useNativeDriver: false
             }).start();
+        }).catch(() => {
+            setLoadError('Saved rooms could not load. Please reopen this screen to retry.');
+            setLoading(false);
         });
-    }, []));
+    }, [fadeAnim]));
 
     const removeSaved = (id: number) => {
         setSaved(String(id), false).then(() => setSavedRooms(rooms => rooms.filter(room => room.id !== id)));
@@ -44,7 +47,12 @@ export default function SavedScreen() {
                 <Text style={styles.headerSubtitle}>Properties you loved</Text>
             </View>
 
-            {savedRooms.length === 0 ? (
+            {loadError ? (
+                <View style={styles.emptyContainer}>
+                    <Text style={styles.emptyTitle}>Unable to load saved rooms</Text>
+                    <Text style={styles.emptySub}>{loadError}</Text>
+                </View>
+            ) : savedRooms.length === 0 ? (
                 <View style={styles.emptyContainer}>
                     <Ionicons name="heart-dislike-outline" size={80} color="#CBD5E1" />
                     <Text style={styles.emptyTitle}>No saved rooms</Text>
@@ -99,7 +107,7 @@ const styles = StyleSheet.create({
     headerTitle: { fontSize: 34, fontWeight: "900", color: "#111" },
     headerSubtitle: { fontSize: 16, color: "#64748B", marginTop: 4, fontWeight: "500" },
 
-    list: { paddingHorizontal: 20, paddingBottom: 40 },
+    list: { paddingHorizontal: 20, paddingBottom: 150 },
 
     // Horizontal Card Style
     card: {

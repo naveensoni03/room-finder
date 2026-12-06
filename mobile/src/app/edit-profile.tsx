@@ -1,13 +1,15 @@
 import { View, Text, StyleSheet, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView, ActivityIndicator } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // 🌟 FIX: Yahan sirf ek bar '../' aayega kyunki 'services' folder theek bahar hai
 import { fetchProfile, updateProfile } from "../services/api";
 
 export default function EditProfileScreen() {
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
 
@@ -18,19 +20,20 @@ export default function EditProfileScreen() {
 
     // Load data from Django Backend
     useEffect(() => {
-        loadData();
+        let active = true;
+        fetchProfile().then(data => {
+            if (!active) return;
+            if (data) {
+                setName(data.name || "");
+                setEmail(data.email || "");
+                setPhone(data.phone || "");
+                setBio(data.bio || "");
+            }
+        }).finally(() => {
+            if (active) setLoading(false);
+        });
+        return () => { active = false; };
     }, []);
-
-    const loadData = async () => {
-        const data = await fetchProfile();
-        if (data) {
-            setName(data.name || "");
-            setEmail(data.email || "");
-            setPhone(data.phone || "");
-            setBio(data.bio || "");
-        }
-        setLoading(false);
-    };
 
     // Save data to Django Backend
     const handleSave = async () => {
@@ -63,7 +66,7 @@ export default function EditProfileScreen() {
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.formContainer}>
                 <View style={styles.avatarSection}>
                     <View style={styles.avatarPlaceholder}><Ionicons name="camera" size={30} color="#fff" /></View>
-                    <Text style={styles.changePhotoText}>Change Photo</Text>
+                    <Text style={styles.changePhotoText}>Profile photo upload is not available yet</Text>
                 </View>
 
                 <View style={styles.inputGroup}>
@@ -86,7 +89,7 @@ export default function EditProfileScreen() {
                 <View style={{ height: 40 }} />
             </ScrollView>
 
-            <View style={styles.bottomBar}>
+            <View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) + 12 }]}>
                 <TouchableOpacity style={styles.saveButton} onPress={handleSave} activeOpacity={0.8} disabled={saving}>
                     {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveButtonText}>Save Changes</Text>}
                 </TouchableOpacity>

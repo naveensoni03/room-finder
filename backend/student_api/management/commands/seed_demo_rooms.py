@@ -8,7 +8,7 @@ from student_api.models import Amenity, Category, Property
 
 
 class Command(BaseCommand):
-    help = 'Add 12 clearly labelled demo rooms. Repeating the command adds no duplicates.'
+    help = 'Add 24 clearly labelled demo rooms. Repeating the command adds no duplicates.'
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -44,6 +44,18 @@ class Command(BaseCommand):
             ('Quiet study room', 'Room', 'Laxmi Nagar, Delhi', 6000, ['Wi-Fi', 'Study desk']),
             ('Studio flat', 'Flat', 'Indiranagar, Bengaluru', 18000, ['Wi-Fi', 'AC', 'Parking']),
             ('Student hostel', 'Hostel', 'Koramangala, Bengaluru', 7500, ['Wi-Fi', 'Meals', 'Laundry']),
+            ('Balcony student room', 'Room', 'Pratap Nagar, Jaipur', 5200, ['Wi-Fi', 'Study desk']),
+            ('Garden view PG', 'PG', 'Jagatpura, Jaipur', 6800, ['Wi-Fi', 'Meals']),
+            ('Metro side flat', 'Flat', 'Dwarka, Delhi', 12500, ['AC', 'Parking']),
+            ('Library hostel', 'Hostel', 'Karol Bagh, Delhi', 5800, ['Wi-Fi', 'Study desk']),
+            ('Sunlit studio', 'Flat', 'Baner, Pune', 14000, ['Wi-Fi', 'AC']),
+            ('Campus sharing PG', 'PG', 'Wakad, Pune', 7200, ['Meals', 'Laundry']),
+            ('Budget study room', 'Room', 'Rau, Indore', 3800, ['Study desk', 'Wi-Fi']),
+            ('Central student hostel', 'Hostel', 'Palasia, Indore', 4600, ['Meals', 'Laundry']),
+            ('Terrace room', 'Room', 'Whitefield, Bengaluru', 8500, ['Wi-Fi', 'Parking']),
+            ('Tech park PG', 'PG', 'Marathahalli, Bengaluru', 9200, ['Wi-Fi', 'AC', 'Meals']),
+            ('City student flat', 'Flat', 'Gomti Nagar, Lucknow', 8800, ['Wi-Fi', 'Parking']),
+            ('Quiet campus hostel', 'Hostel', 'Aliganj, Lucknow', 4200, ['Meals', 'Study desk']),
         ]
         created_count = 0
         property_fields = {field.name for field in Property._meta.fields}

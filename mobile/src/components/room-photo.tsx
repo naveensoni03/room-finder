@@ -4,7 +4,7 @@ import { API_BASE_URL } from '../services/api';
 
 export const roomFallback = require('../../assets/images/room-fallback.jpg');
 
-export function RoomPhoto({ url, style }: { url?: string | null; style: StyleProp<ImageStyle> }) {
+export function RoomPhoto({ url, style, showSampleLabel = true }: { url?: string | null; style: StyleProp<ImageStyle>; showSampleLabel?: boolean }) {
     const [failedUrl, setFailedUrl] = useState<string>();
     const origin = API_BASE_URL.replace(/\/api\/?$/, '');
     const rawUrl = url?.trim() ?? '';
@@ -18,7 +18,7 @@ export function RoomPhoto({ url, style }: { url?: string | null; style: StylePro
         <View>
             <Image source={showFallback ? roomFallback : { uri }} style={style} resizeMode="cover"
                 onError={showFallback ? undefined : () => setFailedUrl(uri)} />
-            {showFallback && <Text style={styles.label}>Sample photo</Text>}
+            {showFallback && showSampleLabel && <Text style={styles.label} numberOfLines={1}>Sample photo</Text>}
         </View>
     );
 }

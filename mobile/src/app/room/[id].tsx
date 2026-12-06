@@ -1,52 +1,45 @@
-﻿import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import {
-    View, Text, StyleSheet, Image, TouchableOpacity,
-    ActivityIndicator, Alert, Animated, Dimensions, Easing, Linking, FlatList
+    View, Text, StyleSheet, TouchableOpacity,
+    ActivityIndicator, Alert, Animated, Dimensions, Easing
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { API_BASE_URL } from "../../services/api";
 import { RoomPhoto } from "../../components/room-photo";
 import { getSavedIds, setSaved } from "../../services/wishlist";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const { height, width } = Dimensions.get("window");
 
 export default function RoomDetailsScreen() {
     const { id } = useLocalSearchParams();
     const router = useRouter();
+    const insets = useSafeAreaInsets();
     const [roomDetails, setRoomDetails] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(false);
     const [retryCount, setRetryCount] = useState(0);
-    const screenOpacity = useRef(new Animated.Value(0)).current;
+    const [screenOpacity] = useState(() => new Animated.Value(0));
 
     const [isSaved, setIsSaved] = useState(false);
     const [roommates, setRoommates] = useState(1);
 
-    // Bottom Sheet States
     const [showBottomSheet, setShowBottomSheet] = useState(false);
-    const [contactPlan, setContactPlan] = useState(29);
-    const [sheetStep, setSheetStep] = useState<'plans' | 'payment'>('plans');
-    const [paymentMethod, setPaymentMethod] = useState('upi');
-    const [isProcessing, setIsProcessing] = useState(false);
-    const [unlockedContact, setUnlockedContact] = useState<string | null>(null);
 
-    // Animations Refs
-    const heartScale = useRef(new Animated.Value(1)).current;
-    const scrollY = useRef(new Animated.Value(0)).current;
-    const fadeAnim = useRef(new Animated.Value(0)).current;
-    const slideUpAnim = useRef(new Animated.Value(50)).current;
-    const bottomBarAnim = useRef(new Animated.Value(100)).current;
-    const bottomSheetAnim = useRef(new Animated.Value(height)).current;
-    const overlayOpacity = useRef(new Animated.Value(0)).current;
+    const [heartScale] = useState(() => new Animated.Value(1));
+    const [scrollY] = useState(() => new Animated.Value(0));
+    const [fadeAnim] = useState(() => new Animated.Value(0));
+    const [slideUpAnim] = useState(() => new Animated.Value(50));
+    const [bottomBarAnim] = useState(() => new Animated.Value(100));
+    const [bottomSheetAnim] = useState(() => new Animated.Value(height));
+    const [overlayOpacity] = useState(() => new Animated.Value(0));
 
-    // 🌟 Feature 1: Carousel Dots Animation
-    const scrollX = useRef(new Animated.Value(0)).current;
+    const [scrollX] = useState(() => new Animated.Value(0));
 
     useEffect(() => {
         // 🌟 127.0.0.1 ko hatakar 10.0.2.2 kar diya hai
         getSavedIds().then(ids => setIsSaved(ids.includes(String(id)))).catch(() => setIsSaved(false));
-        setLoadError(false);
         fetch(`${API_BASE_URL}/properties/${id}/`)
             .then((res) => {
                 if (!res.ok) throw new Error(`Room request failed: ${res.status}`);
@@ -74,7 +67,7 @@ export default function RoomDetailsScreen() {
                 Animated.spring(bottomBarAnim, { toValue: 0, friction: 7, tension: 40, useNativeDriver: false })
             ]).start();
         }
-    }, [loading]);
+    }, [loading, screenOpacity, fadeAnim, slideUpAnim, bottomBarAnim]);
 
     const toggleSave = () => {
         setSaved(String(id), !isSaved).then(() => setIsSaved(!isSaved)).catch(() => Alert.alert('Unable to save', 'Please try again.'));
@@ -85,7 +78,6 @@ export default function RoomDetailsScreen() {
     };
 
     const openBottomSheet = () => {
-        setSheetStep('plans');
         setShowBottomSheet(true);
         Animated.parallel([
             Animated.timing(overlayOpacity, { toValue: 1, duration: 300, useNativeDriver: false }),
@@ -99,23 +91,14 @@ export default function RoomDetailsScreen() {
             Animated.timing(bottomSheetAnim, { toValue: height, duration: 250, easing: Easing.in(Easing.ease), useNativeDriver: false })
         ]).start(() => {
             setShowBottomSheet(false);
-            setIsProcessing(false);
         });
     };
 
-    // 🌟 Simulated Payment Engine (Error Free - No Razorpay SDK)
-    const handleFinalPayment = () => {
-        Alert.alert('Payment unavailable', 'Payment setup is pending. No amount has been charged.');
-    };
-
-    const handleCallOwner = () => {
-        if (unlockedContact) Linking.openURL(`tel:${unlockedContact}`);
-    };
-
     if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#A35131" /><Text>Loading room...</Text></View>;
-    if (loadError || !roomDetails) return <View style={styles.center}><Text>Unable to load this room.</Text><TouchableOpacity onPress={() => { setLoading(true); setRetryCount(count => count + 1); }}><Text>Try again</Text></TouchableOpacity></View>;
+    if (loadError || !roomDetails) return <View style={styles.center}><Text>Unable to load this room.</Text><TouchableOpacity onPress={() => { setLoadError(false); setLoading(true); setRetryCount(count => count + 1); }}><Text>Try again</Text></TouchableOpacity></View>;
 
-    const galleryImages = [roomDetails?.image_url];
+    const galleryImages = [...new Set<string | undefined>([roomDetails?.image_url, ...(roomDetails?.photos || []).map((photo: { image_url: string }) => photo.image_url)].filter(Boolean))];
+    if (galleryImages.length === 0) galleryImages.push(undefined);
 
     return (
         <Animated.View style={[styles.container, { opacity: screenOpacity }]}>
@@ -130,6 +113,7 @@ export default function RoomDetailsScreen() {
                         keyExtractor={(_, index) => index.toString()}
                         horizontal
                         pagingEnabled
+                        nestedScrollEnabled
                         showsHorizontalScrollIndicator={false}
                         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
                         renderItem={({ item }) => (
@@ -208,6 +192,9 @@ export default function RoomDetailsScreen() {
                     {/* About Section */}
                     <Text style={styles.sectionTitle}>About this space</Text>
                     <Text style={styles.description}>{roomDetails?.description || "No description available for this property."}</Text>
+                    {Number(roomDetails?.deposit) > 0 && <Text style={styles.description}>Security deposit: ₹{Number(roomDetails.deposit).toLocaleString('en-IN')}</Text>}
+                    {!!roomDetails?.rules && <Text style={styles.description}>House rules: {roomDetails.rules}</Text>}
+                    {!!roomDetails?.amenities?.length && <Text style={styles.description}>Facilities: {roomDetails.amenities.map((item: { name: string }) => item.name).join(', ')}</Text>}
 
                     <View style={styles.divider} />
 
@@ -216,153 +203,46 @@ export default function RoomDetailsScreen() {
                     <View style={styles.ratingHeader}>
                         <View style={styles.ratingBadge}>
                             <Ionicons name="star" size={20} color="#F59E0B" />
-                            <Text style={styles.ratingTextMain}>4.8</Text>
+                            <Text style={styles.ratingTextMain}>{Number(roomDetails.rating).toFixed(1)}</Text>
                         </View>
-                        <Text style={styles.reviewCount}>Based on 124 Reviews</Text>
+                        <Text style={styles.reviewCount}>{roomDetails.reviews_count ? `Based on ${roomDetails.reviews_count} reviews` : 'No reviews yet'}</Text>
                     </View>
 
-                    <View style={styles.reviewCard}>
-                        <View style={styles.reviewerInfo}>
-                            <View style={styles.reviewerAvatar}><Text style={styles.avatarText}>R</Text></View>
-                            <View>
-                                <Text style={styles.reviewerName}>Rahul Sharma</Text>
-                                <Text style={styles.reviewDate}>2 weeks ago</Text>
-                            </View>
-                        </View>
-                        <Text style={styles.reviewText}>"Amazing PG! Food is great and owner is very friendly. WiFi speed is also good for WFH."</Text>
-                    </View>
 
-                    <View style={{ height: 120 }} />
+                    <View style={{ height: Math.max(140, insets.bottom + 120) }} />
                 </Animated.View>
             </Animated.ScrollView>
 
-            <Animated.View style={[styles.bottomBar, { transform: [{ translateY: bottomBarAnim }] }]}>
-                {unlockedContact ? (
-                    <>
-                        <View>
-                            <Text style={styles.priceLabel}>Owner's Contact</Text>
-                            <Text style={styles.unlockedNumber}>{unlockedContact}</Text>
-                        </View>
-                        <TouchableOpacity style={styles.callButton} onPress={handleCallOwner} activeOpacity={0.8}>
-                            <Ionicons name="call" size={20} color="#fff" style={{ marginRight: 8 }} />
-                            <Text style={styles.bookButtonText}>Call Now</Text>
-                        </TouchableOpacity>
-                    </>
-                ) : (
-                    <>
-                        <View>
-                            <Text style={styles.priceLabel}>Monthly Rent</Text>
-                            <Text style={styles.priceValue}>₹{roomDetails?.price} <Text style={styles.month}>/mo</Text></Text>
-                        </View>
-                        <TouchableOpacity style={styles.bookButton} onPress={openBottomSheet} activeOpacity={0.8}>
-                            <Text style={styles.bookButtonText}>Get Contact</Text>
-                        </TouchableOpacity>
-                    </>
-                )}
+            <Animated.View style={[styles.bottomBar, { paddingBottom: Math.max(insets.bottom, 12) + 12, transform: [{ translateY: bottomBarAnim }] }]}>
+                <View style={styles.priceInfo}>
+                    <Text style={styles.priceLabel}>Monthly Rent</Text>
+                    <Text style={styles.priceValue} numberOfLines={1}>₹{roomDetails?.price} <Text style={styles.month}>/mo</Text></Text>
+                </View>
+                <TouchableOpacity style={styles.bookButton} onPress={openBottomSheet} activeOpacity={0.8}>
+                    <Text style={styles.bookButtonText} numberOfLines={1}>Contact options</Text>
+                </TouchableOpacity>
             </Animated.View>
 
-            {/* Simulated Payment Bottom Sheet */}
+            {/* Payment setup status */}
             {showBottomSheet && (
                 <View style={StyleSheet.absoluteFill}>
                     <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-                        <TouchableOpacity style={{ flex: 1 }} onPress={closeBottomSheet} activeOpacity={1} disabled={isProcessing} />
+                        <TouchableOpacity style={{ flex: 1 }} onPress={closeBottomSheet} activeOpacity={1} />
                     </Animated.View>
 
-                    <Animated.View style={[styles.bottomSheet, { transform: [{ translateY: bottomSheetAnim }] }]}>
+                    <Animated.View style={[styles.bottomSheet, { paddingBottom: Math.max(insets.bottom, 24), transform: [{ translateY: bottomSheetAnim }] }]}>
                         <View style={styles.sheetHandle} />
 
-                        {sheetStep === 'plans' ? (
-                            <View>
-                                <View style={styles.sheetHeader}>
-                                    <Text style={styles.sheetTitle}>Unlock Owner Details</Text>
-                                    <Text style={styles.sheetSub}>Connect directly with the owner to close the deal. No brokerage!</Text>
-                                </View>
-
-                                <TouchableOpacity style={[styles.planCard, contactPlan === 29 && styles.planCardActive]} onPress={() => setContactPlan(29)} activeOpacity={0.9}>
-                                    <View style={styles.planInfo}>
-                                        <Text style={styles.planTitle}>Single Contact</Text>
-                                        <Text style={styles.planSub}>Get details for this property only.</Text>
-                                    </View>
-                                    <View style={styles.planPriceBox}>
-                                        <Text style={styles.planPrice}>₹29</Text>
-                                        <View style={[styles.radioCircle, contactPlan === 29 && styles.radioCircleActive]}>
-                                            {contactPlan === 29 && <View style={styles.radioInner} />}
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity style={[styles.planCard, contactPlan === 69 && styles.planCardActive]} onPress={() => setContactPlan(69)} activeOpacity={0.9}>
-                                    <View style={styles.badgeContainer}><Text style={styles.badgeText}>MOST POPULAR</Text></View>
-                                    <View style={styles.planInfo}>
-                                        <Text style={styles.planTitle}>Pro Pack (5 Contacts)</Text>
-                                        <Text style={styles.planSub}>Get up to 5 properties' contacts. Valid for 30 days.</Text>
-                                    </View>
-                                    <View style={styles.planPriceBox}>
-                                        <Text style={styles.planPrice}>₹69</Text>
-                                        <View style={[styles.radioCircle, contactPlan === 69 && styles.radioCircleActive]}>
-                                            {contactPlan === 69 && <View style={styles.radioInner} />}
-                                        </View>
-                                    </View>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity style={styles.confirmButton} activeOpacity={0.8} onPress={() => setSheetStep('payment')}>
-                                    <Text style={styles.confirmButtonText}>Proceed to Pay ₹{contactPlan}</Text>
-                                    <Ionicons name="arrow-forward" size={20} color="#fff" />
-                                </TouchableOpacity>
+                        <View>
+                            <View style={styles.sheetHeader}>
+                                <Ionicons name="information-circle-outline" size={32} color="#A35131" />
+                                <Text style={styles.sheetTitle}>Online payments are not available yet</Text>
+                                <Text style={styles.sheetSub}>Payment provider setup is pending. Owner contact payments cannot be accepted right now, and no amount has been charged.</Text>
                             </View>
-                        ) : (
-                            <View>
-                                <View style={styles.paymentHeader}>
-                                    <TouchableOpacity onPress={() => setSheetStep('plans')} disabled={isProcessing}>
-                                        <Ionicons name="arrow-back" size={24} color="#111" />
-                                    </TouchableOpacity>
-                                    <Text style={styles.paymentHeaderTitle}>Complete Payment</Text>
-                                    <View style={{ width: 24 }} />
-                                </View>
-
-                                <View style={styles.amountBox}>
-                                    <Text style={styles.amountLabel}>Amount to pay</Text>
-                                    <Text style={styles.amountValue}>₹{contactPlan}</Text>
-                                </View>
-
-                                <Text style={styles.paymentSectionTitle}>Select Payment Method</Text>
-
-                                <TouchableOpacity style={styles.paymentOption} onPress={() => setPaymentMethod('upi')} disabled={isProcessing}>
-                                    <View style={styles.paymentIconBox}><Ionicons name="qr-code-outline" size={24} color="#0284C7" /></View>
-                                    <View style={{ flex: 1 }}><Text style={styles.paymentOptionTitle}>UPI (GPay, PhonePe, Paytm)</Text></View>
-                                    <View style={[styles.radioCircle, paymentMethod === 'upi' && styles.radioCircleActive]}>
-                                        {paymentMethod === 'upi' && <View style={styles.radioInner} />}
-                                    </View>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity style={styles.paymentOption} onPress={() => setPaymentMethod('card')} disabled={isProcessing}>
-                                    <View style={styles.paymentIconBox}><Ionicons name="card-outline" size={24} color="#0284C7" /></View>
-                                    <View style={{ flex: 1 }}><Text style={styles.paymentOptionTitle}>Credit / Debit Card</Text></View>
-                                    <View style={[styles.radioCircle, paymentMethod === 'card' && styles.radioCircleActive]}>
-                                        {paymentMethod === 'card' && <View style={styles.radioInner} />}
-                                    </View>
-                                </TouchableOpacity>
-
-                                <View style={styles.secureBadge}>
-                                    <Ionicons name="lock-closed" size={14} color="#10B981" />
-                                    <Text style={styles.secureBadgeText}>100% Secure & Encrypted Payment</Text>
-                                </View>
-
-                                <TouchableOpacity style={[styles.confirmButton, isProcessing && { opacity: 0.8 }]} activeOpacity={0.8} onPress={handleFinalPayment} disabled={isProcessing}>
-                                    {isProcessing ? (
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                                            <ActivityIndicator color="#fff" size="small" />
-                                            <Text style={styles.confirmButtonText}>Processing Payment...</Text>
-                                        </View>
-                                    ) : (
-                                        <>
-                                            <Text style={styles.confirmButtonText}>Payment unavailable</Text>
-                                            <Ionicons name="shield-checkmark" size={20} color="#fff" />
-                                        </>
-                                    )}
-                                </TouchableOpacity>
-                            </View>
-                        )}
+                            <TouchableOpacity style={styles.confirmButton} activeOpacity={0.8} onPress={closeBottomSheet}>
+                                <Text style={styles.confirmButtonText}>Got it</Text>
+                            </TouchableOpacity>
+                        </View>
                     </Animated.View>
                 </View>
             )}
@@ -405,14 +285,13 @@ const styles = StyleSheet.create({
     reviewDate: { fontSize: 13, color: "#64748B" },
     reviewText: { fontSize: 15, color: "#334155", lineHeight: 22, fontStyle: "italic" },
 
-    bottomBar: { position: "absolute", bottom: 0, left: 0, right: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 24, paddingVertical: 16, backgroundColor: "#fff", borderTopWidth: 1, borderColor: "#eee", elevation: 10 },
+    bottomBar: { position: "absolute", bottom: 0, left: 0, right: 0, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16, backgroundColor: "#fff", borderTopWidth: 1, borderColor: "#eee", elevation: 10 },
+    priceInfo: { flexShrink: 1 },
     priceLabel: { fontSize: 13, color: "#666", fontWeight: "700", marginBottom: 4 },
-    priceValue: { fontSize: 24, fontWeight: "900", color: "#111" },
+    priceValue: { fontSize: 22, fontWeight: "900", color: "#111", flexShrink: 1 },
     month: { fontSize: 15, color: "#666", fontWeight: "600" },
-    unlockedNumber: { fontSize: 22, fontWeight: "900", color: "#10B981" },
-    callButton: { backgroundColor: "#10B981", paddingVertical: 14, paddingHorizontal: 24, borderRadius: 14, flexDirection: "row", alignItems: "center" },
-    bookButton: { backgroundColor: "#0284C7", paddingVertical: 16, paddingHorizontal: 32, borderRadius: 14 },
-    bookButtonText: { color: "#fff", fontSize: 16, fontWeight: "800" },
+    bookButton: { backgroundColor: "#0284C7", paddingVertical: 16, paddingHorizontal: 18, borderRadius: 14 },
+    bookButtonText: { color: "#fff", fontSize: 15, fontWeight: "800" },
 
     splitterContainer: { backgroundColor: "#F8FAFC", borderRadius: 20, padding: 20, borderWidth: 1, borderColor: "#E2E8F0" },
     splitterHeader: { flexDirection: "row", alignItems: "center", marginBottom: 6 },

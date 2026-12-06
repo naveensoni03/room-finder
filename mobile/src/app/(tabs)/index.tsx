@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, FlatList, ImageBackground, Pressable, RefreshControl,
   ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
@@ -21,10 +21,18 @@ type Property = {
 
 type Category = { id: number; name: string };
 
+async function fetchHomeData() {
+  const [rooms, types] = await Promise.all([fetchProperties(), fetchCategories()]);
+  return {
+    rooms: Array.isArray(rooms) ? rooms : rooms?.results ?? [],
+    categories: Array.isArray(types) ? types : types?.results ?? [],
+  };
+}
+
 function RoomCard({ room, index }: { room: Property; index: number }) {
   const router = useRouter();
-  const entrance = useRef(new Animated.Value(0)).current;
-  const pressScale = useRef(new Animated.Value(1)).current;
+  const [entrance] = useState(() => new Animated.Value(0));
+  const [pressScale] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     Animated.timing(entrance, {
@@ -88,28 +96,46 @@ export default function HomeScreen() {
   const router = useRouter();
   const listRef = useRef<FlatList<Property>>(null);
   const { width } = useWindowDimensions();
-  const columns = width >= 800 ? 3 : 2;
+  const columns = width >= 640 ? 3 : width >= 430 ? 2 : 1;
   const [properties, setProperties] = useState<Property[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<number | null>(null);
   const [availableOnly, setAvailableOnly] = useState(false);
   const [sortByPrice, setSortByPrice] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
-      const [rooms, types] = await Promise.all([fetchProperties(), fetchCategories()]);
-      setProperties(Array.isArray(rooms) ? rooms : rooms?.results ?? []);
-      setCategories(Array.isArray(types) ? types : types?.results ?? []);
+      const { rooms, categories } = await fetchHomeData();
+      setProperties(rooms);
+      setCategories(categories);
+      setLoadError('');
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : 'Rooms could not load. Please retry.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    fetchHomeData().then(({ rooms, categories }) => {
+      if (active) {
+        setProperties(rooms);
+        setCategories(categories);
+        setLoadError('');
+      }
+    }).catch(error => {
+      if (active) setLoadError(error instanceof Error ? error.message : 'Rooms could not load. Please retry.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []));
 
   const visibleRooms = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -164,7 +190,7 @@ export default function HomeScreen() {
         </View>
       </ImageBackground>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryList}>
+      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categoryList}>
         <Pressable style={styles.categoryItem} onPress={() => setCategory(null)}>
           <View style={[styles.categoryImage, category === null && styles.selectedCategory]}><Ionicons name="apps" size={31} color="#A35131" /></View>
           <Text style={styles.categoryText}>All</Text>
@@ -174,7 +200,7 @@ export default function HomeScreen() {
           return (
             <Pressable key={type.id} style={styles.categoryItem} onPress={() => setCategory(type.id)}>
               <View style={[styles.categoryImage, category === type.id && styles.selectedCategory]}>
-                <RoomPhoto url={photo} style={styles.categoryPhoto} />
+                <RoomPhoto url={photo} style={styles.categoryPhoto} showSampleLabel={false} />
               </View>
               <Text style={styles.categoryText} numberOfLines={1}>{type.name}</Text>
             </Pressable>
@@ -182,7 +208,7 @@ export default function HomeScreen() {
         })}
       </ScrollView>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterList}>
+      <ScrollView horizontal nestedScrollEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterList}>
         <Pressable style={[styles.filterChip, availableOnly && styles.filterActive]} onPress={() => setAvailableOnly(value => !value)}>
           <Ionicons name="options-outline" size={18} color="#1A2732" />
           <Text style={styles.filterText}>Available now</Text>
@@ -211,10 +237,12 @@ export default function HomeScreen() {
         ListHeaderComponent={header}
         ListEmptyComponent={loading
           ? <View style={styles.loading}><ActivityIndicator size="large" color="#A35131" /><Text style={styles.loadingText}>Finding rooms near you...</Text></View>
+          : loadError
+            ? <View style={styles.loading}><Text style={styles.empty}>{loadError}</Text><Pressable accessibilityRole="button" onPress={() => { setLoadError(''); setLoading(true); void load(); }}><Text style={styles.filterText}>Retry loading rooms</Text></Pressable></View>
           : <Text style={styles.empty}>No rooms found. Try another search or filter.</Text>}
-        columnWrapperStyle={styles.gridRow}
+        columnWrapperStyle={columns > 1 ? styles.gridRow : undefined}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setLoadError(''); setRefreshing(true); void load(); }} />}
         renderItem={({ item, index }) => <RoomCard room={item} index={index} />}
       />
     </View>
@@ -254,9 +282,9 @@ const styles = StyleSheet.create({
   filterActive: { borderColor: '#D76D43', backgroundColor: '#FFF0E9' },
   filterText: { fontSize: 13, fontWeight: '700', color: '#1A2732' },
   sectionTitle: { color: '#1B252D', fontSize: 15, fontWeight: '900', letterSpacing: 2, marginHorizontal: 20, marginTop: 20, marginBottom: 15 },
-  gridRow: { paddingHorizontal: 15, gap: 12 },
-  card: { flex: 1, minWidth: 0, marginBottom: 18, borderRadius: 20, backgroundColor: '#fff', overflow: 'hidden', borderWidth: 1, borderColor: '#F0E8E2', elevation: 3, shadowColor: '#42362E', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.09, shadowRadius: 11 },
-  cardPress: { flex: 1 },
+  gridRow: { paddingHorizontal: 15, gap: 12, alignItems: 'stretch' },
+  card: { flex: 1, minWidth: 0, minHeight: 286, marginBottom: 18, borderRadius: 20, backgroundColor: '#fff', overflow: 'hidden', borderWidth: 1, borderColor: '#F0E8E2', elevation: 3, shadowColor: '#42362E', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.09, shadowRadius: 11 },
+  cardPress: { flex: 1, minHeight: 286 },
   cardImageWrap: { position: 'relative' },
   roomImage: { width: '100%', height: 155 },
   availability: { position: 'absolute', top: 9, left: 9, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.95)', paddingHorizontal: 8, paddingVertical: 5, borderRadius: 12 },
@@ -265,12 +293,12 @@ const styles = StyleSheet.create({
   unavailableDot: { backgroundColor: '#F4B46B' },
   availabilityText: { color: '#26342D', fontSize: 10, fontWeight: '800' },
   unavailableText: { color: '#fff' },
-  cardBody: { paddingHorizontal: 11, paddingTop: 10, paddingBottom: 11 },
+  cardBody: { flex: 1, paddingHorizontal: 11, paddingTop: 10, paddingBottom: 11 },
   roomTitle: { color: '#22201E', fontSize: 15, fontWeight: '800', minHeight: 36 },
   roomLocationRow: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 5 },
   roomLocation: { color: '#806C61', fontSize: 11, flex: 1 },
   cardDivider: { height: 1, backgroundColor: '#F2EBE6', marginVertical: 10 },
-  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto' },
   roomPrice: { color: '#A35131', fontSize: 15, fontWeight: '900' },
   month: { color: '#88766A', fontSize: 10, fontWeight: '500' },
   loading: { minHeight: 180, alignItems: 'center', justifyContent: 'center', gap: 12 },

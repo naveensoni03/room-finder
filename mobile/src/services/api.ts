@@ -1,10 +1,11 @@
-// 🌟 Android Emulator ke liye 10.0.2.2 use hota hai (Localhost ki jagah)
+import Constants from 'expo-constants';
 import { Platform } from "react-native";
 
-const apiHost = Platform.OS === "web" && typeof window !== "undefined"
-    ? window.location.hostname
-    : Platform.OS === "android" ? "10.0.2.2" : "localhost";
-export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || `http://${apiHost}:8000/api`;
+const developmentHost = Constants.expoConfig?.hostUri;
+const developmentOrigin = Platform.OS === 'web' && typeof window !== 'undefined'
+    ? window.location.origin
+    : `http://${developmentHost || (Platform.OS === 'android' ? '10.0.2.2:8081' : 'localhost:8081')}`;
+export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || `${developmentOrigin}/api`;
 
 export const fetchProperties = async () => {
     try {
@@ -20,13 +21,8 @@ export const fetchProperties = async () => {
 
         return await response.json();
 
-    } catch (error) {
-        console.error(
-            "Error fetching properties:",
-            error
-        );
-
-        return [];
+    } catch {
+        throw new Error('Rooms could not load. Check your internet connection and try again.');
     }
 };
 
@@ -45,13 +41,8 @@ export const fetchCategories = async () => {
 
         return await response.json();
 
-    } catch (error) {
-        console.error(
-            "Error fetching categories:",
-            error
-        );
-
-        return [];
+    } catch {
+        throw new Error('Room types could not load. Check your internet connection and try again.');
     }
 };
 
