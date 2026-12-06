@@ -189,7 +189,7 @@ class StudentVisits(viewsets.ModelViewSet):
 
     @transaction.atomic
     def partial_update(self, request, *args, **kwargs):
-        visit = get_object_or_404(self.get_queryset().select_for_update(), pk=kwargs['pk'])
+        visit = get_object_or_404(self.get_queryset().select_for_update(of=('self',)), pk=kwargs['pk'])
         if set(request.data) != {'status'} or request.data['status'] != 'cancelled' or visit.status not in ('requested', 'accepted'):
             raise ValidationError('Only an active request can be cancelled.')
         visit.status = 'cancelled'
@@ -208,7 +208,7 @@ class OwnerVisits(viewsets.ReadOnlyModelViewSet):
 
     @transaction.atomic
     def partial_update(self, request, *args, **kwargs):
-        visit = get_object_or_404(self.get_queryset().select_for_update(), pk=kwargs['pk'])
+        visit = get_object_or_404(self.get_queryset().select_for_update(of=('self',)), pk=kwargs['pk'])
         status = request.data.get('status')
         reply = str(request.data.get('owner_reply', '')).strip()
         if status not in ('accepted', 'rejected') or visit.status != 'requested' or len(reply) > 500 or visit.scheduled_at <= timezone.now():
