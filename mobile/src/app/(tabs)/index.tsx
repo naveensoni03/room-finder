@@ -17,6 +17,7 @@ type Property = {
   category: number;
   category_name?: string;
   is_available: boolean;
+  source_url?: string;
 };
 
 type Category = { id: number; name: string };
@@ -72,7 +73,7 @@ function RoomCard({ room, index }: { room: Property; index: number }) {
           <RoomPhoto url={room.image_url} style={styles.roomImage} />
           <View style={[styles.availability, !room.is_available && styles.unavailable]}>
             <View style={[styles.availabilityDot, !room.is_available && styles.unavailableDot]} />
-            <Text style={[styles.availabilityText, !room.is_available && styles.unavailableText]}>{room.is_available ? 'Available' : 'Occupied'}</Text>
+            <Text style={[styles.availabilityText, !room.is_available && styles.unavailableText]}>{room.source_url ? 'Confirm availability' : room.is_available ? 'Available' : 'Occupied'}</Text>
           </View>
         </View>
         <View style={styles.cardBody}>

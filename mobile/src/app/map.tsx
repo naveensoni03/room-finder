@@ -30,7 +30,7 @@ export default function MapScreen() {
         try {
             const permission = await Location.requestForegroundPermissionsAsync();
             if (!permission.granted) { setError('Location permission denied. You can still explore rooms on the map.'); return; }
-            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+            const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
             await load({ latitude: position.coords.latitude, longitude: position.coords.longitude });
         } catch { setError('Could not read location. Please check location services.'); }
         finally { setLocating(false); }

@@ -114,7 +114,7 @@ export default function OwnerListingForm() {
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) { setError('Location permission was denied. You can enter coordinates manually.'); return; }
-      const point = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const point = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setLatitude(point.coords.latitude.toFixed(6)); setLongitude(point.coords.longitude.toFixed(6));
     } catch { setError('Could not read location. Enter coordinates manually.'); }
   }

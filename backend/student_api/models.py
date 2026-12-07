@@ -44,6 +44,7 @@ class Property(models.Model):
     longitude = models.DecimalField(max_digits=10, decimal_places=6, null=True, blank=True)
     moderation_status = models.CharField(max_length=12, choices=[('pending', 'Pending'), ('approved', 'Approved'), ('rejected', 'Rejected')], default='pending')
     moderation_note = models.TextField(blank=True)
+    source_url = models.URLField(max_length=500, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

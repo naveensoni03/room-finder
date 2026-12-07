@@ -45,7 +45,7 @@ class OwnerPropertySerializer(PropertySerializer):
 
     class Meta(PropertySerializer.Meta):
         exclude = ()
-        read_only_fields = ('owner', 'rating', 'reviews_count', 'created_at', 'moderation_status', 'moderation_note')
+        read_only_fields = ('owner', 'rating', 'reviews_count', 'created_at', 'moderation_status', 'moderation_note', 'source_url')
 
     def validate(self, attrs):
         lat = attrs.get('latitude', getattr(self.instance, 'latitude', None))

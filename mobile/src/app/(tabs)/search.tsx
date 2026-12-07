@@ -9,7 +9,7 @@ import { loadFilters, filterQuery } from '../../services/filters';
 
 type Room = {
     id: number; title: string; location: string; category_name: string;
-    image_url: string; price: string; is_available: boolean;
+    image_url: string; price: string; is_available: boolean; source_url?: string;
 };
 
 export default function SearchTab() {
@@ -68,7 +68,7 @@ export default function SearchTab() {
                                     <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
                                     <Text style={styles.location} numberOfLines={2}>{item.location}</Text>
                                     <Text style={styles.price}>₹{Number(item.price).toLocaleString('en-IN')} /mo</Text>
-                                    <Text style={styles.location}>{item.is_available ? 'Available' : 'Occupied'}</Text>
+                                    <Text style={styles.location}>{item.source_url ? 'Confirm availability with source' : item.is_available ? 'Available' : 'Occupied'}</Text>
                                 </View>
                             </Pressable>} />
                     </>}
