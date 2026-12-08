@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Animated } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { RoomPhoto } from "../../components/room-photo";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useRouter, useFocusEffect, type Href } from "expo-router";
 import { useCallback, useState } from "react";
 import { getSavedIds, setSaved } from "../../services/wishlist";
 import { fetchProperties } from "../../services/api";
@@ -10,6 +10,7 @@ export default function SavedScreen() {
     const router = useRouter();
     const [savedRooms, setSavedRooms] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [selected, setSelected] = useState<number[]>([]);
     const [loadError, setLoadError] = useState('');
     const [fadeAnim] = useState(() => new Animated.Value(0));
 
@@ -33,7 +34,7 @@ export default function SavedScreen() {
     }, [fadeAnim]));
 
     const removeSaved = (id: number) => {
-        setSaved(String(id), false).then(() => setSavedRooms(rooms => rooms.filter(room => room.id !== id)));
+        setSaved(String(id), false).then(() => { setSavedRooms(rooms => rooms.filter(room => room.id !== id)); setSelected(ids => ids.filter(value => value !== id)); }).catch(() => setLoadError("Could not remove the saved room. Please try again."));
     };
 
     if (loading) {
@@ -44,7 +45,10 @@ export default function SavedScreen() {
         <View style={styles.container}>
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Wishlists</Text>
-                <Text style={styles.headerSubtitle}>Properties you loved</Text>
+                <Text style={styles.headerSubtitle}>Choose up to 3 saved rooms to compare.</Text>
+                {savedRooms.length > 0 && <TouchableOpacity accessibilityRole="button" disabled={selected.length < 2} style={[styles.compareButton, selected.length < 2 && styles.compareDisabled]} onPress={() => router.push({ pathname: '/compare', params: { ids: selected.join(',') } } as unknown as Href)}>
+                    <Text style={styles.compareText}>Compare rooms ({selected.length}/3)</Text>
+                </TouchableOpacity>}
             </View>
 
             {loadError ? (
@@ -87,6 +91,9 @@ export default function SavedScreen() {
                                     </TouchableOpacity>
                                 </View>
 
+                                <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: selected.includes(item.id) }} onPress={() => setSelected(ids => ids.includes(item.id) ? ids.filter(id => id !== item.id) : ids.length < 3 ? [...ids, item.id] : ids)}>
+                                    <Text style={styles.selectText}>{selected.includes(item.id) ? 'Selected for comparison' : selected.length >= 3 ? 'Maximum 3 selected' : 'Select to compare'}</Text>
+                                </TouchableOpacity>
                                 <Text style={styles.cardTitle} numberOfLines={2}>{item.title}</Text>
                                 <Text style={styles.cardLocation}><Ionicons name="location" size={14} /> {item.location}</Text>
 
@@ -109,6 +116,10 @@ const styles = StyleSheet.create({
 
     list: { paddingHorizontal: 20, paddingBottom: 150 },
 
+    compareButton: { marginTop: 14, backgroundColor: '#A35131', padding: 12, borderRadius: 12, alignItems: 'center' },
+    compareDisabled: { opacity: 0.45 },
+    compareText: { color: '#fff', fontWeight: '800' },
+    selectText: { color: '#A35131', fontWeight: '800', fontSize: 12 },
     // Horizontal Card Style
     card: {
         flexDirection: "row",
@@ -120,9 +131,9 @@ const styles = StyleSheet.create({
         borderColor: "#E2E8F0",
         elevation: 3,
         boxShadow: "0px 4px 15px rgba(0, 0, 0, 0.04)",
-        height: 140,
+        minHeight: 160,
     },
-    cardImage: { width: 130, height: "100%" },
+    cardImage: { width: 130, height: 160 },
     cardContent: { flex: 1, padding: 12, justifyContent: "space-between" },
     cardTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     cardCategory: { fontSize: 10, fontWeight: "800", color: "#0284C7", letterSpacing: 0.5 },
@@ -139,3 +150,4 @@ const styles = StyleSheet.create({
     exploreBtn: { backgroundColor: "#111", paddingVertical: 14, paddingHorizontal: 32, borderRadius: 14 },
     exploreBtnText: { color: "#fff", fontSize: 16, fontWeight: "700" }
 });
+
