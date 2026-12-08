@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, Image, TouchableOpacity, ScrollView, Animated, Linking, Alert, ActivityIndicator, Platform } from "react-native";
+import { View, Text, StyleSheet, Image, TouchableOpacity, ScrollView, Animated, Alert, ActivityIndicator, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, useFocusEffect } from "expo-router";
 import { useEffect, useState, useCallback } from "react";
@@ -35,8 +35,8 @@ export default function ProfileScreen() {
     const handleEditProfile = () => router.push(userData ? '/edit-profile' : '/login');
     const handlePaymentMethods = () => Alert.alert("Coming Soon", "Payment methods management will be available in the next update!");
     const handleNotifications = () => Alert.alert("Notifications", "You have no new alerts. You are up to date! 🔔");
-    const handleHelp = () => Linking.openURL("mailto:support@roomfinder.com?subject=Need Help");
-    const handleTerms = () => Linking.openURL("https://policies.google.com/privacy");
+    const handleHelp = () => Alert.alert('Help center', 'In-app support is not available yet.');
+    const handleTerms = () => Alert.alert('Terms & privacy', 'RoomFinder’s terms and privacy policy are being prepared.');
 
     const handleLogout = () => {
         const logout = async () => {

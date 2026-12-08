@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
     View, Text, StyleSheet, TouchableOpacity,
-    ActivityIndicator, Alert, Animated, Dimensions, Easing, Linking
+    ActivityIndicator, Alert, Animated, Dimensions, Easing
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
@@ -159,7 +159,7 @@ export default function RoomDetailsScreen() {
                     )}
 
                     <Text style={styles.title}>{roomDetails?.title}</Text>
-                    {!!roomDetails.source_url && <View><Text style={styles.description}>Public source listing. Owner and availability have not been verified by RoomFinder. Rent is the source’s listed starting amount; confirm current terms before visiting or paying.</Text><TouchableOpacity onPress={() => Linking.openURL(roomDetails.source_url)}><Text style={styles.sectionTitle}>Open original listing →</Text></TouchableOpacity></View>}
+                    {!!roomDetails.source_url && <View><Text style={styles.description}>Public source listing. Owner and availability have not been verified by RoomFinder. Rent is the source’s listed starting amount; confirm current terms before visiting or paying.</Text><TouchableOpacity onPress={() => router.push({ pathname: '/source', params: { url: roomDetails.source_url } } as any)}><Text style={styles.sectionTitle}>View original listing →</Text></TouchableOpacity></View>}
                     {roomDetails?.owner_verified && <Text style={styles.description}>✓ Owner details reviewed by admin</Text>}
 
                     <View style={styles.locationRow}>
@@ -227,7 +227,7 @@ export default function RoomDetailsScreen() {
                     <Text style={styles.priceLabel}>Monthly Rent</Text>
                     <Text style={styles.priceValue} numberOfLines={1}>₹{roomDetails?.price} <Text style={styles.month}>/mo</Text></Text>
                 </View>
-                <TouchableOpacity style={styles.bookButton} onPress={roomDetails.source_url ? () => Linking.openURL(roomDetails.source_url) : openBottomSheet} activeOpacity={0.8}>
+                <TouchableOpacity style={styles.bookButton} onPress={roomDetails.source_url ? () => router.push({ pathname: '/source', params: { url: roomDetails.source_url } } as any) : openBottomSheet} activeOpacity={0.8}>
                     <Text style={styles.bookButtonText} numberOfLines={1}>{roomDetails.source_url ? 'View source' : 'Contact options'}</Text>
                 </TouchableOpacity>
             </Animated.View>
