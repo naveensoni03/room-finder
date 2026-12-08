@@ -246,7 +246,7 @@ export default function RoomDetailsScreen() {
                             <View style={styles.sheetHeader}>
                                 <Ionicons name="information-circle-outline" size={32} color="#A35131" />
                                 <Text style={styles.sheetTitle}>Online payments are not available yet</Text>
-                                <Text style={styles.sheetSub}>Payment provider setup is pending. Owner contact payments cannot be accepted right now, and no amount has been charged.</Text>
+                                <Text style={styles.sheetSub}>A Rs. 50 package for 5 owner contacts is proposed. Online payment is not available yet, so contact payments cannot be accepted right now. No amount has been charged.</Text>
                             </View>
                             <TouchableOpacity style={styles.confirmButton} activeOpacity={0.8} onPress={closeBottomSheet}>
                                 <Text style={styles.confirmButtonText}>Got it</Text>

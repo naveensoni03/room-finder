@@ -36,7 +36,7 @@ export default function ProfileScreen() {
     const handlePaymentMethods = () => Alert.alert("Coming Soon", "Payment methods management will be available in the next update!");
     const handleNotifications = () => Alert.alert("Notifications", "You have no new alerts. You are up to date! 🔔");
     const handleHelp = () => Alert.alert('Help center', 'In-app support is not available yet.');
-    const handleTerms = () => Alert.alert('Terms & privacy', 'RoomFinder’s terms and privacy policy are being prepared.');
+    const handleTerms = () => router.push('/terms' as never);
 
     const handleLogout = () => {
         const logout = async () => {
