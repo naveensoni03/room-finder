@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomPhoto } from '../../components/room-photo';
 import { fetchProperties } from '../../services/api';
-import { loadFilters, filterQuery } from '../../services/filters';
+import { loadFilters, filterQuery, saveFilters, emptyFilters } from '../../services/filters';
 
 type Room = {
     id: number; title: string; location: string; category_name: string;
@@ -20,11 +20,16 @@ export default function SearchTab() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [retry, setRetry] = useState(0);
+    const [sort, setSort] = useState<'default' | 'low' | 'high'>('default');
+    const [hasFilters, setHasFilters] = useState(false);
     useFocusEffect(useCallback(() => {
         let active = true;
         setLoading(true);
         setError('');
-        loadFilters().then(filters => fetchProperties(filterQuery(filters))).then(data => {
+        loadFilters().then(filters => {
+            if (active) setHasFilters(Object.values(filters).some(value => value === true || (typeof value === 'string' && value.trim() !== '')));
+            return fetchProperties(filterQuery(filters));
+        }).then(data => {
             if (active) setRooms(Array.isArray(data) ? data : data?.results ?? []);
         }).catch(caught => {
             if (active) setError(caught instanceof Error ? caught.message : 'Search could not load.');
@@ -35,12 +40,15 @@ export default function SearchTab() {
     }, [retry]));
     const matches = useMemo(() => {
         const text = query.trim().toLowerCase();
-        return rooms.filter(room => `${room.title} ${room.location} ${room.category_name}`.toLowerCase().includes(text));
-    }, [rooms, query]);
+        const filtered = rooms.filter(room => `${room.title} ${room.location} ${room.category_name}`.toLowerCase().includes(text));
+        if (sort !== 'default') filtered.sort((a, b) => sort === 'low' ? Number(a.price) - Number(b.price) : Number(b.price) - Number(a.price));
+        return filtered;
+    }, [rooms, query, sort]);
 
     return (
         <View style={[styles.screen, { paddingTop: insets.top + 20 }]}>
-            <Text style={styles.heading}>Search rooms</Text>
+            <Text style={styles.eyebrow}>FIND YOUR NEXT PLACE</Text>
+            <Text style={styles.heading}>Explore rooms</Text>
             <View style={styles.searchBox}>
                 <Ionicons name="search-outline" size={23} color="#806C61" />
                 <TextInput style={styles.input} placeholder="Search by city, area or room type"
@@ -50,10 +58,12 @@ export default function SearchTab() {
                     <Ionicons name="close-circle" size={23} color="#806C61" />
                 </Pressable>}
             </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-                <Pressable onPress={() => router.push('/filters')}><Text style={styles.retry}>Budget & facilities filters</Text></Pressable>
-                <Pressable onPress={() => router.push({ pathname: '/map', params: { search: query } })}><Text style={styles.retry}>Map view</Text></Pressable>
+            <View style={styles.actions}>
+                <Pressable style={styles.actionButton} accessibilityRole="button" onPress={() => router.push('/filters')}><Ionicons name="options-outline" size={18} color="#A35131" /><Text style={styles.actionText}>{hasFilters ? 'Filters active' : 'Filters'}</Text></Pressable>
+                <Pressable style={styles.actionButton} accessibilityRole="button" onPress={() => router.push({ pathname: '/map', params: { search: query } })}><Ionicons name="map-outline" size={18} color="#A35131" /><Text style={styles.actionText}>Map view</Text></Pressable>
+                <Pressable style={styles.actionButton} accessibilityRole="button" accessibilityLabel="Change price sorting" onPress={() => setSort(value => value === 'default' ? 'low' : value === 'low' ? 'high' : 'default')}><Ionicons name="swap-vertical" size={18} color="#A35131" /><Text style={styles.actionText}>{sort === 'low' ? 'Low first' : sort === 'high' ? 'High first' : 'Sort'}</Text></Pressable>
             </View>
+            {hasFilters && <Pressable accessibilityRole="button" onPress={async () => { await saveFilters(emptyFilters); setRetry(value => value + 1); }}><Text style={styles.clearFilters}>Clear active filters</Text></Pressable>}
             {loading ? <ActivityIndicator style={styles.loading} size="large" color="#A35131" />
                 : error ? <View style={styles.loading}><Text>{error}</Text><Pressable onPress={() => setRetry(count => count + 1)}><Text style={styles.retry}>Try again</Text></Pressable></View>
                     : <>
@@ -78,6 +88,11 @@ export default function SearchTab() {
 
 const styles = StyleSheet.create({
     screen: { flex: 1, backgroundColor: '#F8FAFC', paddingHorizontal: 20 },
+    eyebrow: { color: '#A35131', fontSize: 11, fontWeight: '900', letterSpacing: 1.5, marginBottom: 6 },
+    actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
+    actionButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, borderWidth: 1, borderColor: '#EADBD3', borderRadius: 12, backgroundColor: '#FFF8F4' },
+    actionText: { color: '#743E2B', fontWeight: '800', fontSize: 12 },
+    clearFilters: { color: '#A35131', fontWeight: '700', marginTop: 12 },
     heading: { fontSize: 30, fontWeight: '900', color: '#22201E', marginBottom: 18 },
     searchBox: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: '#E1E6EA' },
     input: { flex: 1, minWidth: 0, minHeight: 56, color: '#22201E', fontSize: 15 },

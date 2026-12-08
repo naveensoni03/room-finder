@@ -143,12 +143,12 @@ export default function HomeScreen() {
     const rooms = properties.filter(room =>
       (!query || `${room.title} ${room.location} ${room.category_name ?? ''}`.toLowerCase().includes(query)) &&
       (category === null || room.category === category) &&
-      (!availableOnly || room.is_available),
+      (!availableOnly || (room.is_available && !room.source_url)),
     );
     return sortByPrice ? rooms.sort((a, b) => Number(a.price) - Number(b.price)) : rooms;
   }, [properties, search, category, availableOnly, sortByPrice]);
 
-  const nearbyLocation = properties[0]?.location ?? 'Explore nearby rooms';
+  const nearbyLocation = 'Explore rooms across cities';
 
   const header = (
     <>
@@ -184,7 +184,7 @@ export default function HomeScreen() {
           <Text style={styles.heroEyebrow}>ROOMFINDER</Text>
           <Text style={styles.heroTitle}>A room that feels like home</Text>
           <Text style={styles.heroSubtitle}>Find your next place near campus</Text>
-          <Pressable style={({ pressed }) => [styles.heroButton, pressed && styles.pressed]} onPress={() => { setCategory(null); setSearch(''); listRef.current?.scrollToOffset({ offset: 610, animated: true }); }}>
+          <Pressable style={({ pressed }) => [styles.heroButton, pressed && styles.pressed]} onPress={() => { setCategory(null); setSearch(''); setAvailableOnly(false); setSortByPrice(false); listRef.current?.scrollToOffset({ offset: 610, animated: true }); }}>
             <Text style={styles.heroButtonText}>Explore rooms</Text>
             <Ionicons name="arrow-forward" size={17} color="#fff" />
           </Pressable>
@@ -224,7 +224,7 @@ export default function HomeScreen() {
           <Text style={styles.filterText}>Saved rooms</Text>
         </Pressable>
       </ScrollView>
-      <Text style={styles.sectionTitle}>RECOMMENDED FOR YOU</Text>
+      <Text style={styles.sectionTitle}>EXPLORE ROOMS ({visibleRooms.length})</Text>
     </>
   );
 
