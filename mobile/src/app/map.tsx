@@ -6,7 +6,7 @@ import * as Location from 'expo-location';
 import RoomMap from '../components/room-map';
 import { ui, Button } from '../components/feature-ui';
 import { fetchProperties } from '../services/api';
-import { filterQuery, loadFilters } from '../services/filters';
+import { filterQuery, loadFilters, matchesLocation } from '../services/filters';
 
 export default function MapScreen() {
     const router = useRouter(); const { property, search } = useLocalSearchParams<{ property?: string; search?: string }>(); const insets = useSafeAreaInsets();
@@ -15,11 +15,12 @@ export default function MapScreen() {
     const load = useCallback(async (point?: { latitude: number; longitude: number }) => {
         setLoading(true); setError('');
         try {
-            const query = new URLSearchParams(property ? '' : filterQuery(await loadFilters()));
+            const filters = property ? null : await loadFilters();
+            const query = new URLSearchParams(filters ? filterQuery(filters) : '');
             if (search) query.set('search', search);
             if (point) { query.set('latitude', String(point.latitude)); query.set('longitude', String(point.longitude)); query.set('radius_km', '25'); query.set('ordering', 'distance_km'); }
             const data = await fetchProperties(query.toString());
-            setRooms((Array.isArray(data) ? data : data.results ?? []).filter((room: any) => room.latitude !== null && room.longitude !== null && (!property || room.id === Number(property))).map((room: any) => ({ ...room, latitude: Number(room.latitude), longitude: Number(room.longitude) })));
+            setRooms((Array.isArray(data) ? data : data.results ?? []).filter((room: any) => (!filters || matchesLocation(room.location, filters.location)) && room.latitude !== null && room.longitude !== null && (!property || room.id === Number(property))).map((room: any) => ({ ...room, latitude: Number(room.latitude), longitude: Number(room.longitude) })));
             setCenter(point);
         } catch (caught) { setError(caught instanceof Error ? caught.message : 'Map rooms could not load.'); }
         finally { setLoading(false); }

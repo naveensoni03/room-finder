@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, Vi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomPhoto } from '../../components/room-photo';
 import { fetchProperties } from '../../services/api';
-import { loadFilters, filterQuery, saveFilters, emptyFilters } from '../../services/filters';
+import { loadFilters, filterQuery, saveFilters, emptyFilters, matchesLocation } from '../../services/filters';
 
 type Room = {
     id: number; title: string; location: string; category_name: string;
@@ -22,11 +22,13 @@ export default function SearchTab() {
     const [retry, setRetry] = useState(0);
     const [sort, setSort] = useState<'default' | 'low' | 'high'>('default');
     const [hasFilters, setHasFilters] = useState(false);
+    const [area, setArea] = useState('');
     useFocusEffect(useCallback(() => {
         let active = true;
         setLoading(true);
         setError('');
         loadFilters().then(filters => {
+            if (active) setArea(filters.location);
             if (active) setHasFilters(Object.values(filters).some(value => value === true || (typeof value === 'string' && value.trim() !== '')));
             return fetchProperties(filterQuery(filters));
         }).then(data => {
@@ -40,10 +42,10 @@ export default function SearchTab() {
     }, [retry]));
     const matches = useMemo(() => {
         const text = query.trim().toLowerCase();
-        const filtered = rooms.filter(room => `${room.title} ${room.location} ${room.category_name}`.toLowerCase().includes(text));
+        const filtered = rooms.filter(room => matchesLocation(room.location, area) && `${room.title} ${room.location} ${room.category_name}`.toLowerCase().includes(text));
         if (sort !== 'default') filtered.sort((a, b) => sort === 'low' ? Number(a.price) - Number(b.price) : Number(b.price) - Number(a.price));
         return filtered;
-    }, [rooms, query, sort]);
+    }, [rooms, query, sort, area]);
 
     return (
         <View style={[styles.screen, { paddingTop: insets.top + 20 }]}>
@@ -67,7 +69,7 @@ export default function SearchTab() {
             {loading ? <ActivityIndicator style={styles.loading} size="large" color="#A35131" />
                 : error ? <View style={styles.loading}><Text>{error}</Text><Pressable onPress={() => setRetry(count => count + 1)}><Text style={styles.retry}>Try again</Text></Pressable></View>
                     : <>
-                        <Text style={styles.count}>{matches.length} {matches.length === 1 ? 'room' : 'rooms'} found</Text>
+                        <Text style={styles.count}>{matches.length} {matches.length === 1 ? 'room' : 'rooms'} found{area.trim() ? ` in ${area.trim()}` : ''}</Text>
                         <FlatList data={matches} keyExtractor={room => String(room.id)} keyboardShouldPersistTaps="handled"
                             keyboardDismissMode="on-drag" contentContainerStyle={styles.list}
                             ListEmptyComponent={<Text style={styles.empty}>No rooms found. Try a different area or room type.</Text>}

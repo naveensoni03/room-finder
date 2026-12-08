@@ -16,7 +16,8 @@ export default function FilterScreen() {
         if (values.min_price && values.max_price && Number(values.min_price) > Number(values.max_price)) { setError('Maximum rent must be at least the minimum rent.'); return; }
         try { await saveFilters(values); router.back(); } catch { setError('Could not save filters. Try again.'); }
     }
-    return <FeatureScreen title="Find a better match"><Field label="Minimum monthly rent (₹)" value={values.min_price} onChangeText={value => change('min_price', value)} keyboardType="decimal-pad" />
+    return <FeatureScreen title="Find a better match"><Field label="City or area" placeholder="e.g. Jagatpura or Indore" value={values.location} onChangeText={value => change('location', value)} />
+        <Text style={ui.muted}>Matches the city or area in the listing address.</Text><Field label="Minimum monthly rent (₹)" value={values.min_price} onChangeText={value => change('min_price', value)} keyboardType="decimal-pad" />
         <Field label="Maximum monthly rent (₹)" value={values.max_price} onChangeText={value => change('max_price', value)} keyboardType="decimal-pad" />
         <Field label="College name" value={values.college} onChangeText={value => change('college', value)} />
         <Field label="Maximum distance to college (km)" value={values.max_college_distance} onChangeText={value => change('max_college_distance', value)} keyboardType="decimal-pad" />
