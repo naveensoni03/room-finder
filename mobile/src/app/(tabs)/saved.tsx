@@ -19,7 +19,9 @@ export default function SavedScreen() {
         setLoadError('');
         Promise.all([fetchProperties(), getSavedIds()]).then(([data, ids]) => {
             const rooms = Array.isArray(data) ? data : data?.results ?? [];
-            setSavedRooms(rooms.filter((room: any) => ids.includes(String(room.id))));
+            const currentRooms = rooms.filter((room: any) => ids.includes(String(room.id)));
+            setSavedRooms(currentRooms);
+            setSelected(previous => previous.filter(id => currentRooms.some((room: any) => room.id === id)));
             setLoading(false);
 
             Animated.timing(fadeAnim, {

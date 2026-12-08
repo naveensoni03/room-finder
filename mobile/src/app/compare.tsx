@@ -21,7 +21,9 @@ export default function CompareScreen() {
         fetchProperties().then(data => {
             if (!active) return;
             const all: Room[] = Array.isArray(data) ? data : data?.results ?? [];
-            setRooms(selected.map(id => all.find(room => String(room.id) === id)).filter((room): room is Room => !!room));
+            const found = selected.map(id => all.find(room => String(room.id) === id));
+            if (found.some(room => !room)) setError('Some selected rooms are no longer available. Choose rooms again.');
+            else setRooms(found.filter((room): room is Room => !!room));
         }).catch(() => { if (active) setError('Rooms could not be loaded. Please go back and try again.'); })
           .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
