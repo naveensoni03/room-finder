@@ -10,14 +10,14 @@ export default function TermsScreen() {
     <Pressable accessibilityRole="button" accessibilityLabel="Go back" onPress={() => router.back()} style={styles.back}><Ionicons name="arrow-back" size={23} color="#263532" /><Text style={styles.backText}>Profile</Text></Pressable>
     <ScrollView contentContainerStyle={styles.content}>
       <Text style={styles.eyebrow}>ROOMFINDER</Text><Text style={styles.title}>Owner partnership terms</Text>
-      <View style={styles.notice}><Text style={styles.noticeText}>Draft proposal - final terms are not yet available.</Text></View>
+      <View style={styles.notice}><Text style={styles.noticeText}>Contact payments are available only when payment setup is active. Commission applies only after owner agreement and confirmation.</Text></View>
       <Text style={styles.heading}>Proposed commission</Text>
-      <Text style={styles.body}>When a student finds a room or PG through RoomFinder and completes a first deal with an owner, the proposed commission for RoomFinder is 20% of the first month rent. Payment timing and the final terms must be agreed with the owner before any commission is payable.</Text>
+      <Text style={styles.body}>If a student reports a completed first booking after unlocking that direct listing, the owner must have accepted the commission terms. The owner reviews the report and confirms the agreed first-month rent in the app. Only after owner confirmation is 20% of that rent recorded as payable. No payment is created for an unconfirmed report.</Text>
       <Text style={styles.heading}>Student contact fee</Text>
-      <Text style={styles.body}>A contact package of Rs. 50 for 5 owner contacts is proposed for students. The final package and payment terms are still to be confirmed. Online payment is not available yet, and no contact fee is currently collected in the app.</Text>
+      <Text style={styles.body}>Students can purchase 5 contact credits for Rs. 50 when checkout is enabled. One credit unlocks one direct owner listing; unlocking the same listing again does not use another credit. Credits are added only after the server verifies a captured payment. Public source listings do not use contact credits.</Text>
       <Text style={styles.heading}>Owner agreement</Text>
       <Text style={styles.body}>This proposal does not by itself confirm an owner partnership. The owner and RoomFinder must agree on the final terms, including the commission calculation and payment timing.</Text>
-      <Text style={styles.heading}>Privacy policy</Text><Text style={styles.body}>The privacy policy and complete terms are being prepared.</Text>
+      <Text style={styles.heading}>Privacy policy</Text><Text style={styles.body}>Do not make advance rent or deposit payments based only on an app listing. Verify the property, owner identity, availability, rent and deposit directly before signing or paying. Contact credits unlock the phone number; they do not guarantee a room, a booking, owner response or a refund from the owner. For payment support, use the in-app support contact shown in your account.</Text>
     </ScrollView>
   </View>;
 }
