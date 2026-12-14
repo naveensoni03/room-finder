@@ -154,6 +154,7 @@ export default function OwnerDashboard() {
 
           <View style={styles.sectionRow}><Text style={styles.sectionTitle}>Your rooms</Text><Pressable onPress={refresh}><Text style={styles.link}>Refresh</Text></Pressable></View>
           <View style={styles.actions}>
+            <Pressable onPress={() => router.push('/owner/commissions' as never)}><Text style={styles.link}>Commission terms & deals</Text></Pressable>
             <Pressable onPress={() => router.push({ pathname: '/visits', params: { role: 'owner' } })}><Text style={styles.link}>Visit requests</Text></Pressable>
             <Pressable onPress={() => router.push('/owner/verification')}><Text style={styles.link}>Owner verification</Text></Pressable>
           </View>

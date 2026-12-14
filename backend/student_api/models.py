@@ -1,5 +1,6 @@
 from django.db import models
 from django.contrib.auth.models import User
+from django.utils import timezone
 import uuid
 
 # 1. Room Categories (PG, Flat, Hostel, Room)
@@ -130,3 +131,63 @@ class ListingReport(models.Model):
     details = models.CharField(max_length=1000)
     status = models.CharField(max_length=12, choices=[('open', 'Open'), ('resolved', 'Resolved'), ('dismissed', 'Dismissed')], default='open')
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ContactWallet(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='contact_wallet')
+    credits = models.PositiveIntegerField(default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class ContactPurchase(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='contact_purchases')
+    razorpay_order_id = models.CharField(max_length=80, unique=True)
+    razorpay_payment_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    amount_paise = models.PositiveIntegerField(default=5000)
+    credits = models.PositiveSmallIntegerField(default=5)
+    status = models.CharField(max_length=12, choices=[('pending', 'Pending'), ('paid', 'Paid'), ('failed', 'Failed')], default='pending')
+    credits_granted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+
+class ContactUnlock(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='contact_unlocks')
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='contact_unlocks')
+    purchase = models.ForeignKey(ContactPurchase, on_delete=models.SET_NULL, null=True, blank=True, related_name='unlocks')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('user', 'property'), name='unique_contact_unlock_per_student_room')]
+
+
+class OwnerCommissionAgreement(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='commission_agreement')
+    version = models.CharField(max_length=20, default='2026-12-v1')
+    accepted_at = models.DateTimeField(default=timezone.now)
+
+
+class CommissionDeal(models.Model):
+    owner = models.ForeignKey(User, on_delete=models.CASCADE, related_name='commission_deals')
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='reported_room_deals')
+    property = models.ForeignKey(Property, on_delete=models.PROTECT, related_name='commission_deals')
+    first_month_rent = models.DecimalField(max_digits=10, decimal_places=2)
+    commission_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=12, choices=[('reported', 'Reported'), ('confirmed', 'Confirmed'), ('disputed', 'Disputed'), ('paid', 'Paid')], default='reported')
+    created_at = models.DateTimeField(auto_now_add=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=('student',), name='one_commissionable_first_deal_per_student')]
+
+
+class CommissionPayment(models.Model):
+    deal = models.OneToOneField(CommissionDeal, on_delete=models.PROTECT, related_name='payment')
+    owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name='commission_payments')
+    razorpay_order_id = models.CharField(max_length=80, unique=True)
+    razorpay_payment_id = models.CharField(max_length=80, unique=True, null=True, blank=True)
+    amount_paise = models.PositiveIntegerField()
+    status = models.CharField(max_length=12, choices=[('pending', 'Pending'), ('paid', 'Paid'), ('failed', 'Failed')], default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    paid_at = models.DateTimeField(null=True, blank=True)

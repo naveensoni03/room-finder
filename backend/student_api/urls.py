@@ -6,7 +6,7 @@ from .views import (
     OwnerPropertyViewSet, owner_register, owner_login, owner_me, owner_logout,
     create_payment_order, verify_payment_and_unlock
 )
-from . import features
+from . import features, payments
 
 router = DefaultRouter()
 router.register(r'categories', CategoryViewSet)
@@ -25,6 +25,16 @@ urlpatterns = [
     # 🌟 Naye Payment APIs
     path('create-order/', create_payment_order, name='create_order'),
     path('verify-payment/', verify_payment_and_unlock, name='verify_payment'),
+    path('student/contact-wallet/', payments.contact_wallet),
+    path('student/contact-purchases/create-order/', payments.create_contact_order),
+    path('student/contact-purchases/verify/', payments.verify_contact_payment),
+    path('student/contacts/<int:property_id>/unlock/', payments.unlock_owner_contact),
+    path('student/deals/report/', payments.report_first_deal),
+    path('owner/commission-agreement/', payments.owner_commission_agreement),
+    path('owner/commission-deals/', payments.owner_commission_deals),
+    path('owner/commission-deals/<int:deal_id>/confirm/', payments.owner_confirm_commission_deal),
+    path('owner/commission-deals/<int:deal_id>/create-order/', payments.create_commission_order),
+    path('owner/commission-deals/<int:deal_id>/verify/', payments.verify_commission_payment),
     path('profile/', features.student_profile, name='user_profile'),
     path('student/register/', features.student_register),
     path('student/login/', features.student_login),

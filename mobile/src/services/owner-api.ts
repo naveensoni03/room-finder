@@ -150,3 +150,12 @@ export async function uploadOwnerPhoto(asset: { uri: string; mimeType?: string; 
   if (!response.ok) throw new Error(data.photo?.[0] || data.detail || 'Photo upload failed.');
   return data.image_url as string;
 }
+
+
+export type OwnerCommissionDeal = { id: number; property_title: string; student_name: string; first_month_rent: string; commission_amount: string; status: 'reported' | 'confirmed' | 'disputed' | 'paid' };
+export const ownerCommissionAgreement = () => request<{ accepted: boolean; version: string }>('commission-agreement/', {}, true);
+export const acceptOwnerCommissionTerms = () => request<{ accepted: boolean; version: string }>('commission-agreement/', { method: 'POST', body: JSON.stringify({}) }, true);
+export const ownerCommissionDeals = () => request<OwnerCommissionDeal[]>('commission-deals/', {}, true);
+export const confirmOwnerCommissionDeal = (id: number) => request(`commission-deals/${id}/confirm/`, { method: 'POST', body: JSON.stringify({}) }, true);
+export const createOwnerCommissionOrder = (id: number) => request<{ order_id: string; amount: number; currency: string; key_id: string }>(`commission-deals/${id}/create-order/`, { method: 'POST', body: JSON.stringify({}) }, true);
+export const verifyOwnerCommissionPayment = (id: number, payment: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => request(`commission-deals/${id}/verify/`, { method: 'POST', body: JSON.stringify(payment) }, true);

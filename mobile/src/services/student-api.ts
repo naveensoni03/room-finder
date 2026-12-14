@@ -35,3 +35,22 @@ export async function studentLogout() {
   try { if (await studentToken()) await studentRequest('student/logout/', { method: 'POST' }); }
   finally { await saveToken(null); }
 }
+
+
+export type ContactWallet = { credits: number; package_credits: number; package_price_rupees: number; purchase_enabled: boolean };
+export const getContactWallet = () => studentRequest<ContactWallet>('student/contact-wallet/');
+export const createContactPurchase = () => studentRequest<{ order_id: string; amount: number; currency: string; key_id: string; credits: number }>(
+  'student/contact-purchases/create-order/', { method: 'POST', body: JSON.stringify({}) },
+);
+export const verifyContactPurchase = (payment: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+  studentRequest<{ success: boolean; credits_added: number; credits: number }>(
+    'student/contact-purchases/verify/', { method: 'POST', body: JSON.stringify(payment) },
+  );
+export const unlockContact = (propertyId: number) => studentRequest<{ contact: string; credits: number; already_unlocked: boolean }>(
+  `student/contacts/${propertyId}/unlock/`, { method: 'POST', body: JSON.stringify({}) },
+);
+
+export const reportFirstDeal = (propertyId: number, firstMonthRent: string) =>
+  studentRequest<{ id: number; status: string; commission_amount: string; created: boolean }>(
+    'student/deals/report/', { method: 'POST', body: JSON.stringify({ property_id: propertyId, first_month_rent: firstMonthRent }) },
+  );
