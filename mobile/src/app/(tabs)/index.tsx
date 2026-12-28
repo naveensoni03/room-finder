@@ -17,6 +17,8 @@ type Property = {
   category: number;
   category_name?: string;
   is_available: boolean;
+  availability_freshness?: string;
+  availability_updated_at?: string | null;
   source_url?: string;
 };
 
@@ -62,7 +64,7 @@ function RoomCard({ room, index }: { room: Property; index: number }) {
       ],
     }]}>
       <Pressable
-        onPress={() => router.push(`/room/${room.id}`)}
+        onPress={() => router.push({ pathname: '/room/[id]', params: { id: String(room.id) } })}
         onPressIn={() => animatePress(0.97)}
         onPressOut={() => animatePress(1)}
         style={styles.cardPress}
@@ -73,7 +75,7 @@ function RoomCard({ room, index }: { room: Property; index: number }) {
           <RoomPhoto url={room.image_url} style={styles.roomImage} />
           <View style={[styles.availability, !room.is_available && styles.unavailable]}>
             <View style={[styles.availabilityDot, !room.is_available && styles.unavailableDot]} />
-            <Text style={[styles.availabilityText, !room.is_available && styles.unavailableText]}>{room.source_url ? 'Confirm availability' : room.is_available ? 'Available' : 'Occupied'}</Text>
+            <Text style={[styles.availabilityText, (!room.is_available || room.availability_freshness !== 'fresh') && styles.unavailableText]}>{!room.is_available ? 'Occupied' : room.availability_freshness === 'fresh' ? 'Recently confirmed' : 'Confirm availability'}</Text>
           </View>
         </View>
         <View style={styles.cardBody}>
@@ -143,7 +145,7 @@ export default function HomeScreen() {
     const rooms = properties.filter(room =>
       (!query || `${room.title} ${room.location} ${room.category_name ?? ''}`.toLowerCase().includes(query)) &&
       (category === null || room.category === category) &&
-      (!availableOnly || (room.is_available && !room.source_url)),
+      (!availableOnly || (room.is_available && room.availability_freshness === 'fresh')),
     );
     return sortByPrice ? rooms.sort((a, b) => Number(a.price) - Number(b.price)) : rooms;
   }, [properties, search, category, availableOnly, sortByPrice]);

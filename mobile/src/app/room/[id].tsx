@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
     View, Text, StyleSheet, TouchableOpacity, Platform,
-    ActivityIndicator, Alert, Animated, Dimensions, Easing
+    ActivityIndicator, Alert, Animated, Dimensions, Easing, TextInput
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import RazorpayCheckout from 'react-native-razorpay';
@@ -32,6 +32,9 @@ export default function RoomDetailsScreen() {
     const [contactNumber, setContactNumber] = useState('');
     const [contactBusy, setContactBusy] = useState(false);
     const [contactError, setContactError] = useState('');
+    const [question, setQuestion] = useState('');
+    const [answer, setAnswer] = useState('');
+    const [answerBusy, setAnswerBusy] = useState(false);
 
     const [heartScale] = useState(() => new Animated.Value(1));
     const [scrollY] = useState(() => new Animated.Value(0));
@@ -137,6 +140,27 @@ export default function RoomDetailsScreen() {
         } finally { setContactBusy(false); }
     };
 
+    const askListing = async (value = question) => {
+        const prompt = value.trim();
+        if (!prompt) return;
+        setQuestion(prompt);
+        setAnswerBusy(true);
+        setAnswer('');
+        try {
+            const response = await fetch(`${API_BASE_URL}/properties/${id}/ask/`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question: prompt }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.question?.[0] || data.detail || 'Could not answer this question.');
+            setAnswer(data.answer);
+        } catch (caught) {
+            setAnswer(caught instanceof Error ? caught.message : 'Could not answer this question.');
+        } finally {
+            setAnswerBusy(false);
+        }
+    };
+
     const closeBottomSheet = () => {
         Animated.parallel([
             Animated.timing(overlayOpacity, { toValue: 0, duration: 250, useNativeDriver: false }),
@@ -209,12 +233,29 @@ export default function RoomDetailsScreen() {
                     )}
 
                     <Text style={styles.title}>{roomDetails?.title}</Text>
-                    {!!roomDetails.source_url && <View><Text style={styles.description}>Public source listing. Owner and availability have not been verified by RoomFinder. Rent is the source’s listed starting amount; confirm current terms before visiting or paying.</Text><TouchableOpacity onPress={() => router.push({ pathname: '/source', params: { url: roomDetails.source_url } } as any)}><Text style={styles.sectionTitle}>View original listing →</Text></TouchableOpacity></View>}
+                    <Text style={styles.description}>Listing information is loaded from RoomFinder’s database.</Text>
+                    <TouchableOpacity
+                        style={styles.sourceButton}
+                        onPress={() => router.push({ pathname: '/source', params: { id: String(id) } })}
+                        accessibilityRole="button"
+                    >
+                        <Ionicons name="document-text-outline" size={18} color="#A35131" />
+                        <Text style={styles.sourceButtonText}>View source details</Text>
+                    </TouchableOpacity>
                     {roomDetails?.owner_verified && <Text style={styles.description}>✓ Owner details reviewed by admin</Text>}
 
                     <View style={styles.locationRow}>
                         <Ionicons name="location" size={18} color="#007AFF" />
                         <Text style={styles.location}> {roomDetails?.location}</Text>
+                    </View>
+
+                    <View style={styles.trustCard}>
+                        <Text style={styles.sectionTitle}>Listing freshness and trust</Text>
+                        <Text style={styles.trustLine}>Availability: {roomDetails.is_available ? 'Marked available' : 'Marked occupied'} · {roomDetails.availability_freshness === 'fresh' ? 'confirmed in the last 7 days' : roomDetails.availability_freshness === 'needs_confirmation' ? 'needs confirmation' : roomDetails.availability_freshness === 'stale' ? 'stale' : 'not confirmed yet'}</Text>
+                        <Text style={styles.trustLine}>Last availability update: {roomDetails.availability_updated_at ? new Date(roomDetails.availability_updated_at).toLocaleDateString() : 'Not recorded'}</Text>
+                        <Text style={styles.trustLine}>Owner review: {roomDetails.owner_verified ? 'Reviewed by RoomFinder' : 'Not reviewed'}</Text>
+                        <Text style={styles.trustLine}>Missing details: {roomDetails.missing_details?.length ? roomDetails.missing_details.map((item: string) => item.replaceAll('_', ' ')).join(', ') : 'No key details missing'}</Text>
+                        <Text style={styles.trustLine}>Open community reports: {roomDetails.open_reports_count ?? 0}</Text>
                     </View>
 
                     <View style={styles.divider} />
@@ -246,6 +287,8 @@ export default function RoomDetailsScreen() {
                     {/* About Section */}
                     <Text style={styles.sectionTitle}>About this space</Text>
                     <Text style={styles.description}>{roomDetails?.description || "No description available for this property."}</Text>
+                    <Text style={styles.description}>Estimated move-in total: ₹{Number(roomDetails?.move_in_total ?? (Number(roomDetails?.price || 0) + Number(roomDetails?.deposit || 0) + Number(roomDetails?.move_in_fee || 0))).toLocaleString('en-IN')} (rent + deposit + listed one-time fee)</Text>
+                    {Number(roomDetails?.move_in_fee) > 0 && <Text style={styles.description}>One-time move-in fee: ₹{Number(roomDetails.move_in_fee).toLocaleString('en-IN')}</Text>}
                     {Number(roomDetails?.deposit) > 0 && <Text style={styles.description}>Security deposit: ₹{Number(roomDetails.deposit).toLocaleString('en-IN')}</Text>}
                     {!!roomDetails?.rules && <Text style={styles.description}>House rules: {roomDetails.rules}</Text>}
                     {!!roomDetails?.amenities?.length && <Text style={styles.description}>Facilities: {roomDetails.amenities.map((item: { name: string }) => item.name).join(', ')}</Text>}
@@ -254,6 +297,17 @@ export default function RoomDetailsScreen() {
                     {roomDetails.latitude !== null && roomDetails.longitude !== null && <TouchableOpacity onPress={() => router.push({ pathname: '/map', params: { property: String(id) } })}><Text style={styles.sectionTitle}>View location on map →</Text></TouchableOpacity>}
                     {!!roomDetails.owner && roomDetails.is_available && <TouchableOpacity onPress={() => router.push({ pathname: '/request-visit', params: { property: String(id) } })}><Text style={styles.sectionTitle}>Request a visit →</Text></TouchableOpacity>}
                     <TouchableOpacity onPress={() => router.push({ pathname: '/report', params: { property: String(id) } })}><Text style={styles.description}>Report a problem with this listing</Text></TouchableOpacity>
+
+                    <View style={styles.qaCard}>
+                        <Text style={styles.sectionTitle}>Ask about this room</Text>
+                        <Text style={styles.qaHint}>Answers use only details saved in this listing. Missing information will be called out.</Text>
+                        <View style={styles.qaChips}>
+                            {['What is the move-in total?', 'Is it available?', 'Are meals included?'].map(prompt => <TouchableOpacity key={prompt} style={styles.qaChip} onPress={() => void askListing(prompt)}><Text style={styles.qaChipText}>{prompt}</Text></TouchableOpacity>)}
+                        </View>
+                        <TextInput style={styles.qaInput} accessibilityLabel="Ask a question about this room" value={question} onChangeText={setQuestion} onSubmitEditing={() => void askListing()} placeholder="Ask about rent, rules, facilities…" maxLength={300} returnKeyType="send" />
+                        <TouchableOpacity style={styles.qaButton} disabled={answerBusy || !question.trim()} onPress={() => void askListing()}><Text style={styles.qaButtonText}>{answerBusy ? 'Checking listing…' : 'Ask'}</Text></TouchableOpacity>
+                        {!!answer && <Text style={styles.qaAnswer}>{answer}</Text>}
+                    </View>
 
                     <View style={styles.divider} />
 
@@ -277,9 +331,9 @@ export default function RoomDetailsScreen() {
                     <Text style={styles.priceLabel}>Monthly Rent</Text>
                     <Text style={styles.priceValue} numberOfLines={1}>₹{roomDetails?.price} <Text style={styles.month}>/mo</Text></Text>
                 </View>
-                <TouchableOpacity style={styles.bookButton} onPress={roomDetails.source_url ? () => router.push({ pathname: '/source', params: { url: roomDetails.source_url } } as any) : openBottomSheet} activeOpacity={0.8}>
-                    <Text style={styles.bookButtonText} numberOfLines={1}>{roomDetails.source_url ? 'View source' : 'Contact options'}</Text>
-                </TouchableOpacity>
+                {!roomDetails.source_url && <TouchableOpacity style={styles.bookButton} onPress={openBottomSheet} activeOpacity={0.8}>
+                    <Text style={styles.bookButtonText} numberOfLines={1}>Contact options</Text>
+                </TouchableOpacity>}
             </Animated.View>
 
             {/* Owner contact wallet and payment */}
@@ -338,6 +392,19 @@ const styles = StyleSheet.create({
     divider: { height: 1, backgroundColor: "#eee", marginVertical: 24 },
     sectionTitle: { fontSize: 20, fontWeight: "800", marginBottom: 12, color: "#222" },
     description: { fontSize: 16, color: "#555", lineHeight: 26, fontWeight: "400" },
+    sourceButton: { alignSelf: 'flex-start', minHeight: 44, paddingHorizontal: 14, borderRadius: 12, borderWidth: 1, borderColor: '#E6C9BC', backgroundColor: '#FFF9F6', flexDirection: 'row', alignItems: 'center', gap: 8 },
+    sourceButtonText: { color: '#A35131', fontSize: 14, fontWeight: '700' },
+    trustCard: { marginTop: 18, padding: 16, borderRadius: 16, backgroundColor: '#F7F7F4', borderWidth: 1, borderColor: '#E4E5DD', gap: 8 },
+    trustLine: { color: '#53645D', fontSize: 14, lineHeight: 21 },
+    qaCard: { marginTop: 20, padding: 16, borderRadius: 16, backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0' },
+    qaHint: { color: '#64748B', fontSize: 14, lineHeight: 20, marginBottom: 12 },
+    qaChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    qaChip: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 16, backgroundColor: '#FFF3EC' },
+    qaChipText: { color: '#82462F', fontSize: 12, fontWeight: '700' },
+    qaInput: { minHeight: 48, marginTop: 12, borderWidth: 1, borderColor: '#D6DDD7', borderRadius: 12, backgroundColor: '#fff', paddingHorizontal: 12, color: '#263532' },
+    qaButton: { alignSelf: 'flex-start', backgroundColor: '#A35131', borderRadius: 10, paddingHorizontal: 18, paddingVertical: 11, marginTop: 10 },
+    qaButtonText: { color: '#fff', fontWeight: '800' },
+    qaAnswer: { color: '#263532', fontSize: 15, lineHeight: 22, marginTop: 14 },
 
     // 🌟 Feature 2 Styles (Reviews)
     ratingHeader: { flexDirection: "row", alignItems: "center", marginBottom: 16, gap: 12 },

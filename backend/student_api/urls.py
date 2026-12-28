@@ -14,7 +14,9 @@ router.register(r'amenities', AmenityViewSet)
 router.register(r'properties', PropertyViewSet)
 router.register(r'saved-properties', SavedPropertyViewSet)
 router.register(r'owner/properties', OwnerPropertyViewSet, basename='owner-properties')
+router.register(r'owner/visit-slots', features.OwnerVisitSlots, basename='owner-visit-slots')
 router.register(r'student/visits', features.StudentVisits, basename='student-visits')
+router.register(r'student/saved-searches', features.StudentSavedSearches, basename='student-saved-searches')
 router.register(r'owner/visits', features.OwnerVisits, basename='owner-visits')
 router.register(r'student/reports', features.StudentReports, basename='student-reports')
 
@@ -43,6 +45,9 @@ urlpatterns = [
     path('owner/photos/', features.upload_photo),
     path('photos/<uuid:photo_id>/', features.photo_content),
     path('owner/verification/', features.owner_verification),
+    path('student/alerts/', features.student_listing_alerts),
+    path('properties/<int:property_id>/visit-slots/', features.public_visit_slots),
+    path('properties/<int:property_id>/ask/', features.listing_question),
     path('owner/register/', owner_register, name='owner-register'),
     path('owner/login/', owner_login, name='owner-login'),
     path('owner/me/', owner_me, name='owner-me'),

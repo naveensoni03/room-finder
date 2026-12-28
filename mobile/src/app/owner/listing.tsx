@@ -27,6 +27,7 @@ export default function OwnerListingForm() {
   const [location, setLocation] = useState('');
   const [price, setPrice] = useState('');
   const [deposit, setDeposit] = useState('0');
+  const [moveInFee, setMoveInFee] = useState('0');
   const [category, setCategory] = useState<number | null>(null);
   const [imageUrl, setImageUrl] = useState('');
   const [photoUrls, setPhotoUrls] = useState('');
@@ -63,6 +64,7 @@ export default function OwnerListingForm() {
           setLocation(room.location);
           setPrice(String(room.price));
           setDeposit(String(room.deposit));
+          setMoveInFee(String(room.move_in_fee ?? '0'));
           setCategory(room.category);
           setImageUrl(room.image_url || '');
           setPhotoUrls(room.photos.map(photo => photo.image_url).join('\n'));
@@ -125,8 +127,8 @@ export default function OwnerListingForm() {
       setError('Add a title, location, room type and description.');
       return;
     }
-    if (!Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isFinite(Number(deposit)) || Number(deposit) < 0) {
-      setError('Enter a valid monthly rent and deposit.');
+    if (!Number.isFinite(Number(price)) || Number(price) <= 0 || !Number.isFinite(Number(deposit)) || Number(deposit) < 0 || !Number.isFinite(Number(moveInFee)) || Number(moveInFee) < 0) {
+      setError('Enter a valid monthly rent, deposit and one-time fee.');
       return;
     }
     if (photos.length > 5 || [imageUrl.trim(), ...photos].filter(Boolean).some(url => !/^https?:\/\/\S+$/i.test(url))) {
@@ -136,6 +138,7 @@ export default function OwnerListingForm() {
     const input: ListingInput = {
       title: title.trim(), location: location.trim(), price: price.trim(),
       deposit: deposit.trim(), category, image_url: imageUrl.trim(),
+      move_in_fee: moveInFee.trim(),
       photo_urls: photos, description: description.trim(), rules: rules.trim(),
       is_available: available, amenity_ids: selectedAmenities,
       furnished, meals_included: meals, sharing, college_name: college.trim(),
@@ -173,6 +176,7 @@ export default function OwnerListingForm() {
             <View style={styles.half}><Text style={styles.label}>Monthly rent (₹) *</Text><TextInput style={styles.input} value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder="5000" /></View>
             <View style={styles.half}><Text style={styles.label}>Deposit (₹)</Text><TextInput style={styles.input} value={deposit} onChangeText={setDeposit} keyboardType="decimal-pad" placeholder="0" /></View>
           </View>
+          <Text style={styles.label}>One-time move-in charges (₹)</Text><TextInput style={styles.input} value={moveInFee} onChangeText={setMoveInFee} keyboardType="decimal-pad" placeholder="0" />
           <Text style={styles.label}>Description *</Text><TextInput style={[styles.input, styles.multiline]} multiline textAlignVertical="top" value={description} onChangeText={setDescription} placeholder="Room size, nearby college, food and other details" />
           <Text style={styles.label}>House rules</Text><TextInput style={[styles.input, styles.multiline]} multiline textAlignVertical="top" value={rules} onChangeText={setRules} placeholder="Check-in time, guests, smoking policy..." />
           <View style={styles.availability}><Text style={styles.label}>Furnished</Text><Switch value={furnished} onValueChange={setFurnished} accessibilityLabel="Furnished" /></View>

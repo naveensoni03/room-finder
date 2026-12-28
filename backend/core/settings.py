@@ -66,38 +66,26 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'core.wsgi.application'
 
-# Database: Render par DATABASE_URL (PostgreSQL) ya SQLite fallback, local par MySQL
-if os.environ.get('DATABASE_URL'):
-    import dj_database_url
-    DATABASES = {
-        'default': dj_database_url.config(conn_max_age=600, ssl_require=True)
-    }
-elif os.environ.get('RENDER'):
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
-    }
-else:
-    # A local reset can save the new password here without putting it in Git.
-    local_password_file = BASE_DIR / '.env'
-    local_db_password = None
-    if local_password_file.is_file():
-        for line in local_password_file.read_text(encoding='utf-8').splitlines():
-            if line.startswith('DB_PASSWORD='):
-                local_db_password = line.partition('=')[2]
-                break
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.mysql',
-            'NAME': 'roomfinder_db',
-            'USER': 'root',
-            'PASSWORD': local_db_password or os.environ.get('DB_PASSWORD', 'naveen12345'),
-            'HOST': 'localhost',
-            'PORT': '3306',
-        }
-    }
+# All environments use the same Supabase Postgres database. Keep the URL in
+# the process environment or the ignored backend/.env file, never in source.
+local_env_file = BASE_DIR / '.env'
+if local_env_file.is_file() and not os.environ.get('SUPABASE_DB_URL'):
+    for line in local_env_file.read_text(encoding='utf-8').splitlines():
+        if line.startswith('SUPABASE_DB_URL='):
+            value = line.partition('=')[2].strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+                value = value[1:-1]
+            os.environ['SUPABASE_DB_URL'] = value
+            break
+
+supabase_db_url = os.environ.get('SUPABASE_DB_URL') or os.environ.get('DATABASE_URL')
+if not supabase_db_url:
+    raise RuntimeError('Set SUPABASE_DB_URL to the Supabase Postgres connection string.')
+
+import dj_database_url
+DATABASES = {
+    'default': dj_database_url.parse(supabase_db_url, conn_max_age=60, ssl_require=True)
+}
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

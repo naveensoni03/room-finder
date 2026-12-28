@@ -102,6 +102,16 @@ export default function OwnerDashboard() {
     }
   }
 
+  async function confirmAvailability(room: OwnerListing) {
+    try {
+      const updated = await updateOwnerListing(room.id, { is_available: room.is_available });
+      setListings(current => current.map(item => item.id === room.id ? updated : item));
+      setError('');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not confirm availability.');
+    }
+  }
+
   function confirmDelete(room: OwnerListing) {
     const remove = async () => {
       try {
@@ -170,11 +180,14 @@ export default function OwnerDashboard() {
               <View style={styles.roomHeading}><Text style={styles.roomTitle} numberOfLines={1}>{room.title}</Text><Text style={styles.price}>₹{Number(room.price).toLocaleString('en-IN')}/mo</Text></View>
               <Text style={styles.muted}>{room.location} · {room.category_name}</Text>
               <Text style={styles.muted}>Admin review: {room.moderation_status}</Text>
+              <Text style={styles.muted}>Availability last confirmed: {room.availability_updated_at ? new Date(room.availability_updated_at).toLocaleDateString() : 'Not recorded'}</Text>
+              {!!room.missing_details.length && <Text style={styles.muted}>Missing listing details: {room.missing_details.map(item => item.replaceAll('_', ' ')).join(', ')}</Text>}
               {!!room.moderation_note && <Text style={styles.muted}>{room.moderation_note}</Text>}
               <Text style={[styles.status, room.is_available ? styles.statusLive : styles.statusOff]}>{room.is_available ? 'Available' : 'Unavailable'}</Text>
               <View style={styles.actions}>
                 <Pressable onPress={() => router.push({ pathname: '/owner/listing', params: { id: String(room.id) } })} style={styles.action}><Ionicons name="create-outline" size={18} color="#A35131" /><Text style={styles.actionText}>Edit</Text></Pressable>
                 <Pressable onPress={() => toggleAvailability(room)} style={styles.action}><Ionicons name="swap-horizontal-outline" size={18} color="#A35131" /><Text style={styles.actionText}>{room.is_available ? 'Mark full' : 'Make available'}</Text></Pressable>
+                <Pressable onPress={() => confirmAvailability(room)} style={styles.action}><Ionicons name="refresh-outline" size={18} color="#A35131" /><Text style={styles.actionText}>Confirm status</Text></Pressable>
                 <Pressable onPress={() => confirmDelete(room)} style={styles.action}><Ionicons name="trash-outline" size={18} color="#A33E36" /><Text style={[styles.actionText, { color: '#A33E36' }]}>Delete</Text></Pressable>
               </View>
             </View>

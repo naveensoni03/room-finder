@@ -25,6 +25,7 @@ class Property(models.Model):
     title = models.CharField(max_length=200)
     price = models.DecimalField(max_digits=10, decimal_places=2) # e.g., 5000.00
     deposit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    move_in_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     location = models.CharField(max_length=255)
     rating = models.DecimalField(max_digits=3, decimal_places=1, default=0.0)
     reviews_count = models.IntegerField(default=0)
@@ -36,6 +37,7 @@ class Property(models.Model):
     description = models.TextField()
     rules = models.TextField(blank=True)
     is_available = models.BooleanField(default=True)
+    availability_updated_at = models.DateTimeField(null=True, blank=True)
     furnished = models.BooleanField(default=False)
     meals_included = models.BooleanField(default=False)
     sharing = models.CharField(max_length=12, choices=[('single', 'Single'), ('double', 'Double'), ('triple', 'Triple'), ('shared', 'Shared')], default='single')
@@ -88,6 +90,27 @@ class SavedProperty(models.Model):
         return f"{self.student.username} saved {self.property.title}"
 
 
+class SavedSearch(models.Model):
+    student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='saved_searches')
+    name = models.CharField(max_length=100)
+    filters = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+
+class VisitSlot(models.Model):
+    property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='visit_slots')
+    scheduled_at = models.DateTimeField()
+    is_available = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['scheduled_at', 'id']
+        constraints = [models.UniqueConstraint(fields=('property', 'scheduled_at'), name='unique_room_visit_slot')]
+
+
 
 class UserProfile(models.Model):
     name = models.CharField(max_length=100, default="Naveen Soni")
@@ -117,6 +140,7 @@ class UploadedPhoto(models.Model):
 class VisitRequest(models.Model):
     student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='visit_requests')
     property = models.ForeignKey(Property, on_delete=models.CASCADE, related_name='visit_requests')
+    slot = models.ForeignKey('VisitSlot', on_delete=models.SET_NULL, null=True, blank=True, related_name='visit_requests')
     scheduled_at = models.DateTimeField()
     message = models.CharField(max_length=500, blank=True)
     status = models.CharField(max_length=12, choices=[('requested', 'Requested'), ('accepted', 'Accepted'), ('rejected', 'Rejected'), ('cancelled', 'Cancelled')], default='requested')

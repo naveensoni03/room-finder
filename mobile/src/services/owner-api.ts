@@ -31,6 +31,12 @@ export type OwnerListing = {
   description: string;
   rules: string;
   is_available: boolean;
+  availability_updated_at: string | null;
+  availability_freshness: string;
+  missing_details: string[];
+  open_reports_count: number;
+  move_in_fee: string;
+  move_in_total: string;
   amenities: { id: number; name: string }[];
   photos: { id: number; image_url: string; position: number }[];
 };
@@ -47,6 +53,7 @@ export type ListingInput = {
   location: string;
   price: string;
   deposit: string;
+  move_in_fee?: string;
   category: number;
   image_url: string;
   description: string;

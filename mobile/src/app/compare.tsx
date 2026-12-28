@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoomPhoto } from '../components/room-photo';
 import { fetchProperties } from '../services/api';
 
-type Room = { id: number; title: string; location: string; price: string; deposit?: string; category_name?: string; image_url?: string; furnished?: boolean; meals_included?: boolean; sharing?: string; college_distance_km?: string; is_available: boolean; source_url?: string; amenities?: { id: number; name: string }[] };
+type Room = { id: number; title: string; location: string; price: string; deposit?: string; move_in_fee?: string; move_in_total?: string; availability_updated_at?: string | null; availability_freshness?: string; owner_verified?: boolean; missing_details?: string[]; open_reports_count?: number; category_name?: string; image_url?: string; furnished?: boolean; meals_included?: boolean; sharing?: string; college_distance_km?: string; is_available: boolean; source_url?: string; amenities?: { id: number; name: string }[] };
 
 export default function CompareScreen() {
     const router = useRouter();
@@ -39,11 +39,16 @@ export default function CompareScreen() {
                 <RoomPhoto url={room.image_url} style={styles.photo} />
                 <Text style={styles.title}>{room.title}</Text><Text style={styles.location}>{room.location}</Text>
                 {[
-                    ['Monthly rent', money(room.price)], ['Deposit', money(room.deposit)], ['Type', room.category_name || 'Not specified'],
+                    ['Monthly rent', money(room.price)], ['Deposit', money(room.deposit)], ['One-time move-in fee', money(room.move_in_fee)], ['Estimated move-in total', money(room.move_in_total ?? String(Number(room.price) + Number(room.deposit || 0) + Number(room.move_in_fee || 0)))], ['Type', room.category_name || 'Not specified'],
                     ['Sharing', room.sharing || 'Not specified'], ['Furnished', room.furnished ? 'Yes' : 'Not listed'], ['Meals', room.meals_included ? 'Included' : 'Not listed'],
                     ['College distance', room.college_distance_km != null ? `${room.college_distance_km} km` : 'Not specified'],
                     ['Facilities', room.amenities?.map(item => item.name).join(', ') || 'Not listed'],
-                    ['Availability', room.source_url ? 'Confirm with source' : room.is_available ? 'Available' : 'Occupied'],
+                    ['Availability', room.is_available ? 'Available' : 'Occupied'],
+                    ['Availability freshness', room.availability_freshness === 'fresh' ? 'Confirmed in last 7 days' : room.availability_freshness === 'needs_confirmation' ? 'Needs confirmation' : room.availability_freshness === 'stale' ? 'Stale · confirm with owner' : 'Not yet confirmed'],
+                    ['Last availability update', room.availability_updated_at ? new Date(room.availability_updated_at).toLocaleDateString() : 'Not recorded'],
+                    ['Owner review', room.owner_verified ? 'Reviewed by RoomFinder' : 'Not reviewed'],
+                    ['Details missing', room.missing_details?.length ? room.missing_details.join(', ') : 'No key details missing'],
+                    ['Open community reports', String(room.open_reports_count ?? 0)],
                 ].map(([label, value]) => <View key={label} style={styles.row}><Text style={styles.label}>{label}</Text><Text style={styles.value}>{value}</Text></View>)}
                 <Pressable style={styles.button} onPress={() => router.push(`/room/${room.id}`)}><Text style={styles.buttonText}>View room</Text></Pressable>
             </ScrollView>)}

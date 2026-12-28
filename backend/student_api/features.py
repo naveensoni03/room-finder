@@ -8,6 +8,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -20,7 +21,8 @@ from rest_framework.permissions import BasePermission, IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle, UserRateThrottle
 
-from .models import StudentProfile, UploadedPhoto, Property, VisitRequest, ListingReport
+from .models import StudentProfile, UploadedPhoto, Property, VisitRequest, VisitSlot, ListingReport, SavedSearch
+from .serializers import SavedSearchSerializer, VisitSlotSerializer, PropertySerializer
 from .views import IsOwner
 
 
@@ -159,11 +161,20 @@ class VisitSerializer(serializers.ModelSerializer):
     student_phone = serializers.CharField(source='student.student_profile.phone', read_only=True)
     student_email = serializers.CharField(source='student.student_profile.email', read_only=True)
     property = serializers.PrimaryKeyRelatedField(queryset=Property.objects.filter(moderation_status='approved', is_available=True, owner__isnull=False))
+    slot_id = serializers.PrimaryKeyRelatedField(source='slot', queryset=VisitSlot.objects.filter(is_available=True), write_only=True)
+    scheduled_at = serializers.DateTimeField(read_only=True)
 
     class Meta:
         model = VisitRequest
-        fields = ('id', 'property', 'property_title', 'scheduled_at', 'message', 'status', 'owner_reply', 'student_name', 'student_phone', 'student_email', 'created_at')
+        fields = ('id', 'property', 'property_title', 'slot_id', 'scheduled_at', 'message', 'status', 'owner_reply', 'student_name', 'student_phone', 'student_email', 'created_at')
         read_only_fields = ('status', 'owner_reply', 'created_at')
+
+    def validate(self, attrs):
+        slot = attrs.get('slot')
+        if not slot or slot.property_id != attrs.get('property').id:
+            raise serializers.ValidationError({'slot_id': 'Choose an available visit time for this room.'})
+        attrs['scheduled_at'] = slot.scheduled_at
+        return attrs
 
     def validate_scheduled_at(self, value):
         if value <= timezone.now() or value > timezone.now() + timezone.timedelta(days=90):
@@ -183,9 +194,13 @@ class StudentVisits(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         property_obj = serializer.validated_data['property']
-        if VisitRequest.objects.filter(student=self.request.user, property=property_obj, status__in=['requested', 'accepted'], scheduled_at__gte=timezone.now()).exists():
-            raise ValidationError('You already have an active visit request for this room.')
-        serializer.save(student=self.request.user)
+        with transaction.atomic():
+            slot = get_object_or_404(VisitSlot.objects.select_for_update(), pk=serializer.validated_data['slot'].pk, property=property_obj, is_available=True)
+            if VisitRequest.objects.filter(student=self.request.user, property=property_obj, status__in=['requested', 'accepted'], scheduled_at__gte=timezone.now()).exists():
+                raise ValidationError('You already have an active visit request for this room.')
+            serializer.save(student=self.request.user, slot=slot, scheduled_at=slot.scheduled_at)
+            slot.is_available = False
+            slot.save(update_fields=['is_available'])
 
     @transaction.atomic
     def partial_update(self, request, *args, **kwargs):
@@ -194,6 +209,8 @@ class StudentVisits(viewsets.ModelViewSet):
             raise ValidationError('Only an active request can be cancelled.')
         visit.status = 'cancelled'
         visit.save(update_fields=['status'])
+        if visit.slot_id:
+            VisitSlot.objects.filter(pk=visit.slot_id).update(is_available=True)
         return Response(self.get_serializer(visit).data)
 
 
@@ -216,6 +233,8 @@ class OwnerVisits(viewsets.ReadOnlyModelViewSet):
         visit.status = status
         visit.owner_reply = reply
         visit.save(update_fields=['status', 'owner_reply'])
+        if status == 'rejected' and visit.slot_id:
+            VisitSlot.objects.filter(pk=visit.slot_id).update(is_available=True)
         return Response(self.get_serializer(visit).data)
 
 
@@ -260,3 +279,140 @@ def owner_verification(request):
         profile.verification_note = ''
         profile.save(update_fields=['business_name', 'business_address', 'verification_status', 'verification_note'])
     return Response({key: getattr(profile, key) for key in ('business_name', 'business_address', 'verification_status', 'verification_note')})
+
+
+class OwnerVisitSlots(viewsets.ModelViewSet):
+    serializer_class = VisitSlotSerializer
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsOwner]
+    throttle_classes = [WriteThrottle]
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        return VisitSlot.objects.filter(property__owner=self.request.user).select_related('property').order_by('scheduled_at')
+
+    def perform_create(self, serializer):
+        property_obj = serializer.validated_data['property']
+        scheduled_at = serializer.validated_data['scheduled_at']
+        if property_obj.owner_id != self.request.user.id or property_obj.moderation_status != 'approved' or not property_obj.is_available:
+            raise ValidationError('Choose one of your approved, available listings.')
+        if scheduled_at <= timezone.now() or scheduled_at > timezone.now() + timezone.timedelta(days=90):
+            raise ValidationError('Choose a future visit time within 90 days.')
+        if VisitSlot.objects.filter(property=property_obj, scheduled_at=scheduled_at).exists():
+            raise ValidationError('A visit time already exists at that date and time.')
+        serializer.save()
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        slot = get_object_or_404(VisitSlot.objects.select_for_update(), pk=instance.pk)
+        if not slot.is_available:
+            raise ValidationError('A requested visit time cannot be removed. Reject or complete its request first.')
+        slot.delete()
+
+
+@api_view(['GET'])
+@permission_classes([AllowAny])
+def public_visit_slots(request, property_id):
+    if not Property.objects.filter(pk=property_id, moderation_status='approved', is_available=True, owner__isnull=False).exists():
+        return Response({'error': 'This room is not available for visits.'}, status=404)
+    slots = VisitSlot.objects.filter(property_id=property_id, is_available=True, scheduled_at__gt=timezone.now()).select_related('property')
+    return Response(VisitSlotSerializer(slots, many=True).data)
+
+
+class StudentSavedSearches(viewsets.ModelViewSet):
+    serializer_class = SavedSearchSerializer
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsStudent]
+    throttle_classes = [WriteThrottle]
+    http_method_names = ['get', 'post', 'delete', 'head', 'options']
+
+    def get_queryset(self):
+        return SavedSearch.objects.filter(student=self.request.user)
+
+    def perform_create(self, serializer):
+        if self.get_queryset().count() >= 20:
+            raise ValidationError('You can save up to 20 searches.')
+        serializer.save(student=self.request.user)
+
+
+def filtered_saved_search(filters):
+    queryset = Property.objects.filter(moderation_status='approved', is_available=True).select_related('category').prefetch_related('amenities', 'photos')
+    search = str(filters.get('search', '')).strip()
+    location = str(filters.get('location', '')).strip()
+    if search:
+        queryset = queryset.filter(Q(title__icontains=search) | Q(location__icontains=search) | Q(description__icontains=search))
+    if location:
+        queryset = queryset.filter(location__icontains=location)
+    for key, lookup in (('min_price', 'price__gte'), ('max_price', 'price__lte'), ('max_college_distance', 'college_distance_km__lte')):
+        if filters.get(key) not in (None, ''):
+            queryset = queryset.filter(**{lookup: filters[key]})
+    for key in ('furnished', 'meals_included'):
+        if key in filters and isinstance(filters[key], bool):
+            queryset = queryset.filter(**{key: filters[key]})
+    if filters.get('college'):
+        queryset = queryset.filter(college_name__icontains=str(filters['college']).strip())
+    if filters.get('sharing'):
+        queryset = queryset.filter(sharing=filters['sharing'])
+    return queryset
+
+
+@api_view(['GET'])
+@authentication_classes([TokenAuthentication])
+@permission_classes([IsStudent])
+def student_listing_alerts(request):
+    matches = []
+    for saved in SavedSearch.objects.filter(student=request.user):
+        rooms = filtered_saved_search(saved.filters).filter(created_at__gt=saved.created_at).order_by('-created_at')[:25]
+        for room in rooms:
+            matches.append({'search_id': saved.id, 'search_name': saved.name, 'room': PropertySerializer(room).data})
+    matches.sort(key=lambda item: item['room']['created_at'], reverse=True)
+    return Response(matches[:100])
+
+
+class ListingQuestionThrottle(AnonRateThrottle):
+    rate = '30/minute'
+
+
+@api_view(['POST'])
+@permission_classes([AllowAny])
+@throttle_classes([ListingQuestionThrottle])
+def listing_question(request, property_id):
+    room = get_object_or_404(Property.objects.select_related('category', 'owner__owner_profile').prefetch_related('amenities', 'photos'), pk=property_id, moderation_status='approved')
+    question = str(request.data.get('question', '')).strip()
+    if not question or len(question) > 300:
+        raise ValidationError({'question': 'Ask a question under 300 characters.'})
+    text = question.casefold()
+    money = lambda value: f"₹{value:,.0f}"
+    if any(word in text for word in ('deposit', 'move-in', 'move in', 'upfront', 'shuru', 'total')):
+        answer = f"Monthly rent {money(room.price)} + deposit {money(room.deposit)} + one-time move-in fee {money(room.move_in_fee)} = estimated move-in total {money(room.price + room.deposit + room.move_in_fee)}."
+    elif any(word in text for word in ('rent', 'price', 'cost', 'kiraya')):
+        answer = f"The listed monthly rent is {money(room.price)}."
+    elif any(word in text for word in ('available', 'availability', 'vacant')):
+        label = 'marked available' if room.is_available else 'marked occupied'
+        updated = room.availability_updated_at.strftime('%d %b %Y') if room.availability_updated_at else 'not confirmed yet'
+        answer = f"This room is {label}. Availability was last confirmed {updated}."
+    elif any(word in text for word in ('location', 'where', 'area', 'address', 'kahan')):
+        answer = f"The saved listing location is {room.location}."
+    elif any(word in text for word in ('meal', 'food', 'khana')):
+        answer = 'Meals are included.' if room.meals_included else 'Meals are not listed as included.'
+    elif any(word in text for word in ('furnish', 'furniture')):
+        answer = 'The listing says this room is furnished.' if room.furnished else 'Furnishing is not listed.'
+    elif any(word in text for word in ('share', 'sharing', 'occupancy')):
+        answer = f"The listed sharing type is {room.sharing}."
+    elif any(word in text for word in ('college', 'campus', 'distance', 'university')):
+        if room.college_name:
+            distance = f"; owner-estimated distance {room.college_distance_km} km" if room.college_distance_km is not None else ''
+            answer = f"Nearby college listed: {room.college_name}{distance}."
+        else:
+            answer = 'Nearby college information is not listed for this room.'
+    elif any(word in text for word in ('amenity', 'amenities', 'facility', 'facilities', 'wifi', 'ac')):
+        names = list(room.amenities.values_list('name', flat=True))
+        answer = f"Listed facilities: {', '.join(names)}." if names else 'No facilities are listed for this room.'
+    elif any(word in text for word in ('rule', 'guest', 'smoking', 'curfew')):
+        answer = room.rules.strip() if room.rules.strip() else 'House rules are not listed for this room.'
+    elif any(word in text for word in ('owner', 'verified', 'trust')):
+        verified = bool(room.owner_id and hasattr(room.owner, 'owner_profile') and room.owner.owner_profile.verification_status == 'approved')
+        answer = 'Owner details have been reviewed by RoomFinder.' if verified else 'Owner details have not been marked as reviewed.'
+    else:
+        answer = 'This detail is not available in the saved listing. Please ask the owner before deciding.'
+    return Response({'question': question, 'answer': answer})

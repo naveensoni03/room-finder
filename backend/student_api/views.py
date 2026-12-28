@@ -3,6 +3,7 @@ from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import viewsets, status
 from rest_framework.authentication import TokenAuthentication
 from rest_framework.authtoken.models import Token
@@ -10,7 +11,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
-from django.db.models import Q, Value, FloatField
+from django.db.models import Q, Value, FloatField, Count
 from django.db.models.functions import ACos, Cos, Sin, Radians, Least, Greatest, Cast
 from decimal import Decimal, InvalidOperation
 from rest_framework.exceptions import ValidationError
@@ -30,7 +31,7 @@ class AmenityViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = AmenitySerializer
 
 class PropertyViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Property.objects.select_related('category', 'owner__owner_profile').prefetch_related('amenities', 'photos').filter(moderation_status='approved')
+    queryset = Property.objects.select_related('category', 'owner__owner_profile').prefetch_related('amenities', 'photos').filter(moderation_status='approved').annotate(open_reports_count=Count('listingreport', filter=Q(listingreport__status='open')))
     serializer_class = PropertySerializer
 
     def get_queryset(self):
@@ -184,16 +185,16 @@ class OwnerPropertyViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
 
     def get_queryset(self):
-        return Property.objects.filter(owner=self.request.user).select_related('category').prefetch_related('amenities', 'photos').order_by('-created_at', '-id')
+        return Property.objects.filter(owner=self.request.user).select_related('category').prefetch_related('amenities', 'photos').annotate(open_reports_count=Count('listingreport', filter=Q(listingreport__status='open'))).order_by('-created_at', '-id')
 
     def perform_create(self, serializer):
-        serializer.save(owner=self.request.user)
+        serializer.save(owner=self.request.user, availability_updated_at=timezone.now())
 
     def perform_update(self, serializer):
-        if set(self.request.data) - {'is_available'}:
-            serializer.save(moderation_status='pending', moderation_note='')
+        if set(self.request.data) <= {'is_available'}:
+            serializer.save(availability_updated_at=timezone.now())
         else:
-            serializer.save()
+            serializer.save(moderation_status='pending', moderation_note='')
 
 # Legacy payment endpoints are disabled until the account-bound checkout is ready.
 # The old implementation accepted unbound payments and returned a placeholder phone.

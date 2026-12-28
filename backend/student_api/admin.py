@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils import timezone
 from .models import Category, Amenity, Property, SavedProperty, PropertyPhoto, OwnerProfile, StudentProfile, VisitRequest, ListingReport, UploadedPhoto
 
 admin.site.register(Category)
@@ -13,11 +14,15 @@ class PhotoInline(admin.TabularInline):
 
 @admin.register(Property)
 class PropertyAdmin(admin.ModelAdmin):
-    list_display = ('title', 'owner', 'moderation_status', 'is_available', 'price')
+    list_display = ('title', 'owner', 'moderation_status', 'is_available', 'availability_updated_at', 'price')
     list_filter = ('moderation_status', 'category', 'is_available')
     search_fields = ('title', 'location')
     inlines = [PhotoInline]
-    actions = ['approve', 'reject']
+    actions = ['approve', 'reject', 'confirm_availability_now']
+
+    @admin.action(description='Confirm selected listing availability now')
+    def confirm_availability_now(self, request, queryset):
+        queryset.update(availability_updated_at=timezone.now())
 
     @admin.action(description='Approve selected listings for publication')
     def approve(self, request, queryset):

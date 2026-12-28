@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: room-finder-nf5k
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn core.wsgi:application --bind 0.0.0.0:$PORT --workers 1
+    healthCheckPath: /api/properties/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: RENDER
+        value: "true"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: SUPABASE_DB_URL
+        sync: false
+
+  - type: web
+    name: room-finder-app
+    runtime: static
+    rootDir: mobile
+    buildCommand: npm ci && npx expo export --platform web --clear
+    staticPublishPath: dist
+    envVars:
+      - key: EXPO_PUBLIC_API_URL
+        value: https://room-finder-nf5k.onrender.com/api
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
