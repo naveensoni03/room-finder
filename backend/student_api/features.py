@@ -173,6 +173,8 @@ class VisitSerializer(serializers.ModelSerializer):
         slot = attrs.get('slot')
         if not slot or slot.property_id != attrs.get('property').id:
             raise serializers.ValidationError({'slot_id': 'Choose an available visit time for this room.'})
+        if slot.scheduled_at <= timezone.now() or slot.scheduled_at > timezone.now() + timezone.timedelta(days=90):
+            raise serializers.ValidationError({'slot_id': 'Choose an available visit time within the next 90 days.'})
         attrs['scheduled_at'] = slot.scheduled_at
         return attrs
 

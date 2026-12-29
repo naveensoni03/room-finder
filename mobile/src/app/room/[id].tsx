@@ -331,7 +331,7 @@ export default function RoomDetailsScreen() {
                     <Text style={styles.priceLabel}>Monthly Rent</Text>
                     <Text style={styles.priceValue} numberOfLines={1}>₹{roomDetails?.price} <Text style={styles.month}>/mo</Text></Text>
                 </View>
-                {!roomDetails.source_url && <TouchableOpacity style={styles.bookButton} onPress={openBottomSheet} activeOpacity={0.8}>
+                {!!roomDetails.owner && !roomDetails.source_url && <TouchableOpacity style={styles.bookButton} onPress={openBottomSheet} activeOpacity={0.8}>
                     <Text style={styles.bookButtonText} numberOfLines={1}>Contact options</Text>
                 </TouchableOpacity>}
             </Animated.View>

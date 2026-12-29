@@ -84,3 +84,31 @@ class ContactPaymentTests(APITestCase):
         response = self.client.post(f'/api/student/contacts/{property_obj.pk}/unlock/', {}, format='json')
         self.assertEqual(response.status_code, 404)
         self.assertEqual(ContactWallet.objects.get(user=self.student).credits, 2)
+
+    def test_listing_without_owner_does_not_offer_contact_unlock(self):
+        category = Category.objects.create(name='Demo', icon='home')
+        property_obj = Property.objects.create(
+            title='Ownerless demo', location='Jaipur', price=Decimal('5000'),
+            category=category, description='Fictional room',
+            moderation_status='approved', is_available=True,
+        )
+        ContactWallet.objects.create(user=self.student, credits=2)
+
+        response = self.client.post(f'/api/student/contacts/{property_obj.pk}/unlock/', {}, format='json')
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(ContactWallet.objects.get(user=self.student).credits, 2)
+
+    def test_owner_without_profile_returns_not_found_instead_of_server_error(self):
+        owner = User.objects.create_user('profileless_owner', password='test-password')
+        category = Category.objects.create(name='PG', icon='home')
+        property_obj = Property.objects.create(
+            owner=owner, title='Profileless listing', location='Jaipur', price=Decimal('6000'),
+            category=category, description='Room', moderation_status='approved', is_available=True,
+        )
+        ContactWallet.objects.create(user=self.student, credits=2)
+
+        response = self.client.post(f'/api/student/contacts/{property_obj.pk}/unlock/', {}, format='json')
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(ContactWallet.objects.get(user=self.student).credits, 2)

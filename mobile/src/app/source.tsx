@@ -23,8 +23,6 @@ export default function SourceScreen() {
   useEffect(() => {
     let active = true;
     if (!id) {
-      setError(true);
-      setLoading(false);
       return;
     }
 
@@ -66,8 +64,8 @@ export default function SourceScreen() {
           These details are loaded from RoomFinder’s database. This screen does not open or embed an external listing page.
         </Text>
 
-        {loading ? <ActivityIndicator size="large" color="#A35131" /> : null}
-        {error ? <Text style={styles.body}>Listing details could not be loaded. Please go back and try again.</Text> : null}
+        {id && loading ? <ActivityIndicator size="large" color="#A35131" /> : null}
+        {!id || error ? <Text style={styles.body}>Listing details could not be loaded. Please go back and try again.</Text> : null}
         {room ? (
           <View style={styles.card}>
             <Text style={styles.roomTitle}>{room.title}</Text>

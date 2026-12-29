@@ -130,9 +130,9 @@ def verify_contact_payment(request):
 def unlock_owner_contact(request, property_id):
     try:
         with transaction.atomic():
-            property_obj = Property.objects.select_for_update().select_related('owner__owner_profile').get(
+            property_obj = Property.objects.select_for_update(of=('self',)).select_related('owner__owner_profile').get(
                 pk=property_id, moderation_status='approved', is_available=True,
-                owner__isnull=False, source_url='',
+                owner__isnull=False, owner__owner_profile__isnull=False, source_url='',
             )
             owner_profile = property_obj.owner.owner_profile
             if not owner_profile.phone:

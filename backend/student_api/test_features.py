@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
-from .models import Category, Property, OwnerProfile, StudentProfile, UploadedPhoto, VisitRequest, ListingReport
+from .models import Category, Property, OwnerProfile, StudentProfile, UploadedPhoto, VisitRequest, VisitSlot, ListingReport
 
 
 class FeatureTests(APITestCase):
@@ -63,7 +63,8 @@ class FeatureTests(APITestCase):
 
     def test_visits_private_owner_acceptance_student_cancellation(self):
         self.auth(self.student_token)
-        payload = {'property': self.room.id, 'scheduled_at': (timezone.now() + timedelta(days=2)).isoformat(), 'message': 'After college'}
+        slot = VisitSlot.objects.create(property=self.room, scheduled_at=timezone.now() + timedelta(days=2))
+        payload = {'property': self.room.id, 'slot_id': slot.id, 'message': 'After college'}
         response = self.client.post('/api/student/visits/', payload, format='json')
         self.assertEqual(response.status_code, 201, response.data)
         pk = response.data['id']
@@ -87,10 +88,12 @@ class FeatureTests(APITestCase):
 
     def test_visit_rejects_past_date_and_unavailable_rooms(self):
         self.auth(self.student_token)
-        payload = {'property': self.room.id, 'scheduled_at': (timezone.now() - timedelta(days=1)).isoformat()}
+        past_slot = VisitSlot.objects.create(property=self.room, scheduled_at=timezone.now() - timedelta(days=1))
+        payload = {'property': self.room.id, 'slot_id': past_slot.id}
         self.assertEqual(self.client.post('/api/student/visits/', payload, format='json').status_code, 400)
         self.room.is_available = False; self.room.save()
-        payload['scheduled_at'] = (timezone.now() + timedelta(days=1)).isoformat()
+        future_slot = VisitSlot.objects.create(property=self.room, scheduled_at=timezone.now() + timedelta(days=1))
+        payload['slot_id'] = future_slot.id
         self.assertEqual(self.client.post('/api/student/visits/', payload, format='json').status_code, 400)
 
     def test_owner_photo_upload_checks_image_and_persists_jpeg(self):
